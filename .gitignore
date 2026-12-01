@@ -1,6 +1,9 @@
 .pio/
 .vscode/
-src/ftpclient/ftp-client.obj
+src/ftpclient/*.obj
 pcb/*/*.lck
 pcb/*/*backups/
 *.bak
+src/tools/_pycache__/*
+src/m2009-emulator/download_pages.h
+

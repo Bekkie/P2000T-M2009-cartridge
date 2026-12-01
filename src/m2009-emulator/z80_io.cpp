@@ -149,6 +149,13 @@ static inline void __not_in_flash_func(fastEvent)(uint16_t ev)
 // Pointer model shared by write and read events: returns the log reason
 static inline char __not_in_flash_func(fastWriteEvent)(uint8_t port, uint8_t data)
 {
+    if (port == 3) {
+        sccReadRegsB[0] &= ~0x04;
+        if (isrPtr[1] == 0) {
+            patchReadCache(2, sccReadRegsB[0]);
+        }
+        return 'W';
+    }
     if (port != 0 && port != 2) {
         return 'W';
     }

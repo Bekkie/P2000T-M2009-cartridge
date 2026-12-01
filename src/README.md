@@ -8,7 +8,7 @@ Firmware and development tools for connecting a Philips P2000T to network servic
 | --- | --- | --- |
 | `m2009-emulator` | Raspberry Pi Pico W (RP2040) | Emulates the Miniware M2009 autodial/auto-answer modem and provides network access for the P2000T. |
 | `viditel-modem-emulator` | ESP32 Dev Module | Emulates a serial V.24 Viditel modem and connects the P2000T to Viewdata and other network services. |
-| `ftpclient` | Native build tools | Assembles the P2000T FTP client cassette image and generates download pages used by the M2009 firmware. |
+| `ftpclient` | Native build tools | Assembles the P2000T FTP client and FTP senddisk cassette and image and generates download pages used by the M2009 firmware. |
 
 The embedded projects share code in `lib/shared_files/`. Board-specific pin assignments and build definitions are in `lib/shared_files/config.h` and `platformio.ini`.
 

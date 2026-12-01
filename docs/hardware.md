@@ -6,6 +6,11 @@ This repository includes two P2000T modem hardware designs. The images below are
 
 The M2009 cartridge uses a Raspberry Pi Pico W to emulate the Miniware M2009 modem and connect the P2000T to Wi-Fi services.
 
+The 74HC138 decodes I/O addresses 0x40-0x47. Together with the Z80's I/O request, read, and write signals, it produces active-low RD-INT and WR-INT signals for the Pico. During a read or write, the Pico enables the TXS0108E level shifter and transfers data over GPIO 0-7.
+
+The P2000T Z80 runs on 2.5MHz and uses 2.5 clock cycles for I/O-operations a response window of approximately 1000 ns for handling these signals. The Pico's programmable I/O (PIO) state machines sample writes and supply cached responses to reads, allowing the bus interface to respond quickly. Core 0 handles the SCC emulation, while core 1 handles network communication in parallel so that network operations do not block the time-critical bus handling.
+
+
 ![M2009 cartridge schematic preview](../img/p2000t-m2009-cartridge-scheme.png)
 
 - Schematic source: [KiCad schematic](../pcb/p2000t-m2009-cartridge/p2000t-m2009-cartridge.kicad_sch)

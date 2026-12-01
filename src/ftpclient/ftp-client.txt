@@ -1,0 +1,13 @@
+ 
+ Gebruik de FTP-client om bestanden
+ via wifi van en naar de P2000T te
+ sturen.
+
+ Start de P2000T-FTP-server en stel
+ het adres in via het adresboek (FTP).
+
+ Commando's: :_fzoek, :_fcd, :_fdir,
+ :_fload, :_fsave en :_fhelp.
+
+
+

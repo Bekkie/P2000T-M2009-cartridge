@@ -368,6 +368,20 @@ void handleFtp(uint8_t data)
                 if (data == '\r') { // carriage return marks end of command
                     LOGFTP("Captured FTP command: %s", ftpCommandCapture.c_str());
 
+                    // Command handling: if no server is selected, automatically select the first available FTP server in the phonebook
+                    if (selectedServerIdx == -1 && customServerUrl == "") { 
+                        LOGFTP("No custom server URL and no server selected, select first FTP server in phonebook");
+                        for (int i = 0; i < MAX_PHONEBOOK_ITEMS; ++i) {
+                            if (phonebook[i].url != nullptr && phonebook[i].url[0] != '\0' && phonebook[i].name != nullptr && phonebook[i].name[0] != '\0'
+                                && phonebook[i].type == ServerType::P2000FTP) {
+                                LOGFTP("Select server %d: %s", i, phonebook[i].name);
+                                selectedServerIdx = i; 
+                                parseUrl(std::string(phonebook[i].url), ftpHost, ftpPort, DEFAULT_FTP_PORT);
+                                break;
+                            }
+                        }
+                    }
+
                     // Clear RxInterCore buffer on new command (remove leftover bytes of unprocessed commands)
                     clearRxQueue(); 
 
@@ -399,7 +413,7 @@ void handleFtp(uint8_t data)
 
         case connectionStatus::CONNECTED:
             if (ftpClient.connected())  {
-                LOGFTP("write byte: %d (%c)", data, data > 31 && data < 127 ? data : '*');
+                LOGDBG("FTP write byte: %d (%c)", data, data > 31 && data < 127 ? data : '*');
                 // Write the byte directly to the server socket
                 ftpClient.write(data);
             }   else {

@@ -4,6 +4,7 @@
 ;
 ; Compile with z80asm.exe
 ; https://www.ticalc.org/archives/files/fileinfo/168/16866.html
+;
 ; ============================================================================
 module ftpclient
 
@@ -19,7 +20,7 @@ defm "ftp-clie"         ; First 8 bytes of the filename on tape filled with spac
 defm "BAS"              ; File extension (3 bytes)
 defm "B"                ; File type: 'B' for BASIC (1 byte)
 defm "N"                ; Land code (1 byte)
-defw $6547              ; Start address of stand-alone program (no Basic module) (2 bytes)
+defw program_end - program_start  ; Exact length of the generated program (2 bytes)
 defw $6547              ; Load address of stand-alone program (no Basic module) (2 bytes)
 defm "nt      "         ; Second 8 bytes of the filename on tape filled with spaces if shorter than 8 bytes (8 bytes)
 defb $01                ; Number of blocks (1 byte)
@@ -78,7 +79,7 @@ defb $00                ; End of  BASIC-line 00 (1 byte)
 defw line_60            ; Pointer to next BASIC-line (2 bytes)
 defw  50                ; Linenumber (2 bytes)
 defb $8e                ; BASIC code for: "REM" (1 byte)
-defm " Versie: 1.0"
+defm " Versie: 1.1"
 defb $00                ; End of  BASIC-line 00 (1 byte)
 
 .line_60
@@ -86,7 +87,7 @@ defb $00                ; End of  BASIC-line 00 (1 byte)
 defw line_70            ; Pointer to next BASIC-line (2 bytes)
 defw  60                ; Linenumber (2 bytes)
 defb $8e                ; BASIC code for: "REM" (1 byte)
-defm " Datum : 22-11-2026"
+defm " Datum : 30-11-2026"
 defb $00                ; End of  BASIC-line 00 (1 byte)
 
 .line_70
@@ -145,6 +146,8 @@ defc    PrintCasError       = $1053   ; Print Cassette error in A >= 64 (page 14
 defc    PrintBasicError     = $247D   ; Print Basic NL error in E < 64  (page 149 P3505)
 defc    Return2basic        = $1FC6   ; Return to BasicNL routine
 defc    OverwriteFile       = $1560   ; Address to handle file overwrite
+defc    WaitForKey          = $193A   ; Wait for key press routine and convert key to ASCII in A
+defc    EvaluateKeyYN       = $1577   ; Evaluate key press in A (after WaitForKey) Y returns if 'J' or 'j', otherwise back to BASIC
 
 ; Clear N1,N2       N1=Room for variables, N2=Top address for variables, above is room for machine code routines
 defc    ClearStringSpace    = $6258   ; Address which marks end BasicNL program area, start or variables area (=N2-N1)
@@ -367,7 +370,6 @@ defc    ColorWhite           = $87     ; Color code for white text
     ld a,$20                 ; Set bit 5 in A, line "off hook"
     out (LineControl),a 
     ld a, $80+$1F            ; Speed dial entry 31 (special FTP server)
-    ;ld a, $80+$4            ; Speed dial entry 4 (mame server)
     out (SpecialCmds),a
 
     ld a,$40                 ; Switch to slow listing mode
@@ -404,7 +406,9 @@ defc    ColorWhite           = $87     ; Color code for white text
     jr nz, check_for_send_file
 .reloc_overwrite_receive_text_call
     call receive_text        ; Get the text from the FTP server
-    call OverwriteFile       ; At No functions returns to BasicNL
+    call WaitForKey          
+    res 5,a                   ; lower to upper case
+    call EvaluateKeyYN        ; Evaluate key press for J/N response, returns if 'J' or 'j', otherwise back to BASIC
 .reloc_overwrite_send_file_jump
     jp send_file
 
@@ -449,6 +453,7 @@ defc    ColorWhite           = $87     ; Color code for white text
 ; --- Send byte routine ---
 .send_byte
     ld b,$20                 ; Set B for timeout of 9 seconds
+
 .send_byte_loop
     in a,(SSCStatusB)        ; Read SSC B status to check if ready to send
     bit 2,a                  ; Check if bit 2 is set (Tx buffer empty)

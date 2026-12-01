@@ -20,6 +20,17 @@
   Dial 001 for internal menu
   Connect to SSID: "M2009-Config-Portal" for modem/Wifi configuration
 
+  TODO: 
+    Implement: JWS-light bootloader support (read-only)
+        - Load in upper memory area > E000
+        - Implement basic JWS commands zoek and load
+        - function key support (zoek/load/toggle disk-tape)
+        - Update fileheader on download
+        - Load disk-directory in correct memory location and format (F000-FFFF)
+     - OR -
+    Implement: JWS-full support
+        - Replace in JWS image FDC control-logic with Modem I/O-logic and transfer track-by-track   
+
 */
 #include <Arduino.h>
 #include <stdarg.h>
@@ -388,11 +399,6 @@ void port_42_w(uint8_t data)
 
 void port_42_r()
 {
-    // If buffer was to full, but now has space, set the "Buffer empty" flag accordingly
-    if ((sccReadRegsB[0] & ~0x04) && !queue_is_full(&interCoreTxQueue)) {
-        sccReadRegsB[0] |= 0x04; // Set Buffer empty (bit 2 = 1)
-    }
-
     if (sccPointerB != 0) {
         sccPointerB = 0; // Pointers always drop back to RR0 after any read access
         outputP2000T(SCC_CHB_CMD, sccReadRegsB[0]);
@@ -405,16 +411,7 @@ void port_43_w(uint8_t data)
 {
     if (!queue_try_add(&interCoreTxQueue, &data)) {
          LOG("[PICO] Inter-core TX queue full!");
-        // Update the status port (0x42) for hardware polling:
-        // Set "Buffer full" (bit 2 = 0), then "Buffer empty" (bit 2 = 1)
-        sccReadRegsB[0] &= ~0x04;
-        if (sccPointerB) {
-            outputP2000T(SCC_CHB_CMD, sccReadRegsB[0]);
-        }
-    } 
-
-    // Set "Buffer empty" (bit 2 = 1)
-    sccReadRegsB[0] |= 0x04; // Buffer empty RTS
+    }
     LOGDBG("Port write 43: %02x", data);
 }
 
@@ -1188,6 +1185,9 @@ void loop() {
         // Caught up: hand the ISR's pointer model and read cache back in sync with the emulation
         uint32_t irqState = save_and_disable_interrupts();
         if (busEvTail == busEvHead) {
+            if (!queue_is_full(&interCoreTxQueue)) {
+                sccReadRegsB[0] |= 0x04;
+            }
             isrPtr[0] = sccPointerA;
             isrPtr[1] = sccPointerB;
             patchReadCache(0, sccReadRegsA[sccPointerA]);

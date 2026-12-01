@@ -19,6 +19,7 @@ Use ftp-client in combination with the M2009 Emulator to transfer files, with co
   :#fsave"<naam>"    : save file "<naam>" to server (only cassette media is supported)
   :#fbye             : disconnect from server
   :#fhelp            : show this help message
+  :#fdump"<naam>"    : dump the contents of the specified disk file "<naam>" track-by-track to the server
 
 Start the server with the specified configuration and make it ready to handle FTP-like requests from the M2009 Emulator.
 Make sure the firewall allows connections to the specified host and port.
@@ -124,8 +125,7 @@ from zeroconf import ServiceInfo, Zeroconf
 from dataclasses import dataclass, field
 
 # P2000T FTP Server for M2009 Emulator
-# TODO: Extra programma om hele disks up en donwloaden (per track/side)
-# TODO: Grafisch user interface for the server (GUI Unix and Windows)
+# TODO: Grafical user interface for the server (GUI Unix and Windows)
 
 _VERSION_ = "1.0"
 _COPYRIGHT_ = "(c) Bart Eversdijk '2026. All rights reserved."
@@ -215,11 +215,27 @@ class FileTransfer:
     start_address: int = 0
     overwrite: bool = False
 
+
+@dataclass
+class DiskTransfer:
+    receiving: bool = False
+    received_bytes: int = 0     # Bytes received so far for the current track
+    track_size: int = 0         # Size of the current track in bytes
+    sides: int = 0              # Number of sides for the disk (0=unknown, 1=single-sided, 2=double-sided)
+    current_track: int = 0
+    expected_tracks: int = 0    # Total number of tracks expected for this dump  SS=35/40/80 tracks DS=70/80/160 tracks
+    filename: str = ""
+    content: list[bytearray] = field(default_factory=lambda: [bytearray() for _ in range(160)])
+    
+
+
 @dataclass
 class ClientSession:
     socket: socket.socket
     selected_index: int = -1
-    transfer: FileTransfer = field(default_factory=FileTransfer)
+    file_transfer: FileTransfer = field(default_factory=FileTransfer)
+    disk_transfer: DiskTransfer = field(default_factory=DiskTransfer)
+    dump_path: str = ""
     connected: bool = True
 
 running = True
@@ -468,7 +484,7 @@ def save_file(file_name, disks, session):
         return
    
     logger.info("[FSAVE] Saving file %s", file_name)
-    transfer = session.transfer
+    transfer = session.file_transfer
     transfer.received_bytes = 0
     transfer.filename = file_name
     transfer.extension = extension
@@ -481,7 +497,8 @@ def save_file(file_name, disks, session):
     if selected_file != None:
         logger.info("[FSAVE] File %s found, overwrite?", selected_file.name)
         transfer.overwrite = True
-        send_data_to_P2000(f"U{P2000T_GREEN}{selected_file.name:<16s} {selected_file.ext}{P2000T_CYAN}{selected_file.type}    {selected_file.blocks:-3d}{selected_file.size:-5d}\r\n\x00", session) 
+        send_data_to_P2000(f"U{P2000T_GREEN}{selected_file.name:<16s} {selected_file.ext}{P2000T_CYAN}{selected_file.type}    {selected_file.blocks:-3d}{selected_file.size:-5d}\r\n"
+                           f"{P2000T_CYAN}Overschrijven? (J/N){P2000T_YELLOW}\x00", session) 
         return
         
     send_data_to_P2000(f"S", session) # Instruction to start saving the file
@@ -529,6 +546,121 @@ def saving_file(rawbyte, transfer, disks, session):
             return False
 
     return True
+
+def dump_disk(filename, tracks, session):
+    transfer = session.disk_transfer
+
+    if ord(tracks) >= 80:   # if tracks, it will also pass as character just remove it
+        filename = filename[0:-1]
+
+    if len(filename) < 4 or filename[0] != '"' or filename[-2] != '"':
+        logger.error("[FDUMP] Invalid filename format: %s %c %d", filename, ord(tracks))
+        send_data_to_P2000(f"T{P2000T_MAGENTA}Geen geldige disk naam gegeven\r\n\x00", session)
+        return
+
+    if (filename[-1] != 'D' and filename[-1] != 'S') or ord(tracks) > 81:
+        logger.error("[FDUMP] Invalid disk format (expected D or S) %c %d", filename[-1], ord(tracks))
+        send_data_to_P2000(f"T{P2000T_MAGENTA}Geen geldige commando gegeven\r\n\x00", session)
+        return
+
+    # JWS sends one track to much
+    transfer.sides = 2 if filename[-1] == 'D' else 1
+    transfer.expected_tracks = ord(tracks)-1 
+        
+    filename = filename[:-1].strip('"')
+    filename = filename+".dsk"
+    logger.info("[FDUMP] Dumping disk image: %s (%d tracks, %d sides)", filename, transfer.expected_tracks, transfer.sides)
+    
+    if not session.dump_path:
+        logger.error("[FDUMP] No dump path specified OR read-only mode enabled, cannot dump disk image %s", session.dump_path)
+        send_data_to_P2000(f"G", session)  # Cassete fout G (Geen stopje)
+        return
+
+    if not os.path.exists(session.dump_path):
+        logger.error("[FDUMP] Dump path does not exist: %s", session.dump_path)
+        send_data_to_P2000(f"T{P2000T_MAGENTA}Geen geldige locatie gegeven\r\n\x00", session)
+        return
+
+    transfer.receiving = True
+    transfer.received_bytes = 0
+    transfer.filename = os.path.join(session.dump_path, filename)
+    transfer.track_size = 0
+    transfer.current_track = 0
+    
+    if os.path.exists(transfer.filename):
+        logger.info("[FDUMP] Image file %s found, overwrite?", filename)
+        send_data_to_P2000(f"U{P2000T_YELLOW}Image:{P2000T_GREEN}{filename:<30s}\r\n"
+                           f"{P2000T_CYAN}Overschrijven\x00", session) 
+        return
+    
+    send_data_to_P2000(f"Q", session) # Instruction to start saving the file (Q=error in ftp-client)
+
+def dumping_disk(rawbyte, transfer, session):
+    if not transfer.receiving:
+        logger.warning("[FDUMP] Not currently receiving a disk image")
+        return False
+
+    if len(rawbyte) != 1:
+        logger.error("[FDUMP] Expected one byte, got %r", rawbyte)
+        transfer.receiving = False
+        return False
+
+    byte_value = rawbyte[0]
+    transfer.received_bytes += 1
+    logger.debug(f"[FDUMP] Recv byte: 0x{byte_value:02X} (0x{len(transfer.content[transfer.current_track]):04x} OF 0x{transfer.track_size:04x}) [byte #{transfer.received_bytes}] Track #{transfer.current_track}")
+    match transfer.received_bytes:
+        case 1:
+            transfer.current_track = byte_value
+            if transfer.current_track >= (transfer.expected_tracks * transfer.sides):
+                logger.error("[FDUMP] Received track number exceeds expected tracks %d ", transfer.current_track)
+                transfer.receiving = False
+                return False
+            transfer.content[transfer.current_track].clear()
+            return True
+        case 2:
+            transfer.track_size = byte_value
+            return True
+        case 3:
+            transfer.track_size |= byte_value << 8
+            return True
+        case 4:
+            if byte_value != ord('X'):
+                logger.error("[FDUMP] Expected start of file marker 'X', got %r (track=%d, length=%d/0x%04X)",
+                             rawbyte, transfer.current_track, transfer.track_size, transfer.track_size)
+                transfer.receiving = False
+                return False
+            logger.verbose("[FDUMP] Start of file marker, expecting %d bytes (Track %d) ", transfer.track_size, transfer.current_track)
+
+    if transfer.received_bytes > 4:
+        transfer.content[transfer.current_track].append(byte_value)
+        if len(transfer.content[transfer.current_track]) >= transfer.track_size:
+            logger.info("[FDUMP] Track %d received: %d bytes", transfer.current_track, len(transfer.content[transfer.current_track]), extra={'overwrite': True})
+            # Track received completely, can proceed to next track or finalize
+            transfer.current_track += 1
+            if transfer.current_track >= (transfer.expected_tracks * transfer.sides):
+                logger.info("[FDUMP] All tracks received                         ")
+                # transfer.receiving will de reset by session handler
+                try:
+                    with open(transfer.filename, "wb") as f:
+                        for trk in range(transfer.expected_tracks):
+                            # JWS disk images expect the two sides of each track to be written consecutively
+                            logger.debug("[FDUMP] Writing track %d", trk)
+                            f.write(transfer.content[trk])
+                            if transfer.sides == 2:
+                                f.write(transfer.content[trk + transfer.expected_tracks])
+                    logger.info("[FDUMP] Disk image dumped successfully: %s", transfer.filename)
+                except Exception as e:
+                    logger.error("[FDUMP] Failed to dump disk image: %s", e)
+
+                return False
+
+            transfer.received_bytes = 0   # Get ready for next track-header             
+            return True
+
+    return True
+
+    
+    
 
 def extract_disk_block(rawdata, side, track, block, tracks=40, sides=2):
     '''
@@ -902,6 +1034,7 @@ def send_data_to_P2000(payload, session):
 def handle_client_receive(client_socket, disks, session, client_ip, sessions_by_ip, sessions_lock):
     """Communicaties with P2000T client."""
     command = b''
+    lastchar = b''
     try:
         client_socket.settimeout(1.0)
         while running and session.connected:
@@ -913,18 +1046,31 @@ def handle_client_receive(client_socket, disks, session, client_ip, sessions_by_
                     break
                 logger.debug("[FTP] Byte received: %02x (%c)" % (raw_data[0], raw_data[0] if 32 <= raw_data[0] < 127 else ord('?')))
 
-                if session.transfer.receiving:
-                    if not saving_file(raw_data, session.transfer, disks, session):
-                        if not session.transfer.receiving:
+                if session.file_transfer.receiving:
+                    if not saving_file(raw_data, session.file_transfer, disks, session):
+                        if not session.file_transfer.receiving:
                             logger.error("[FTP] File transfer failed.")
                         else:
                             logger.info("[FTP] File transfer completed.")
-                            session.transfer.receiving = False
+                            session.file_transfer.receiving = False
                         break
-                    if not session.transfer.receiving:
+                    if not session.file_transfer.receiving:
+                        logger.info("[FTP] File saving completed.")
+                        break
+                elif session.disk_transfer.receiving:
+                    if not dumping_disk(raw_data, session.disk_transfer, session):
+                        if not session.disk_transfer.receiving:
+                            logger.error("[FTP] Disk transfer failed.")
+                        else:
+                            logger.info("[FTP] Disk transfer completed.")
+                            session.disk_transfer.receiving = False
+                        break
+                    if not session.disk_transfer.receiving:
                         logger.info("[FTP] File saving completed.")
                         break
                 else:
+                    if raw_data != b'\r':
+                        lastchar = raw_data
                     if raw_data in b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-_\"' *":
                         command += raw_data
                 
@@ -948,6 +1094,9 @@ def handle_client_receive(client_socket, disks, session, client_ip, sessions_by_
                         elif (cmd.startswith("FSAVE")):
                             save_file(cmd[6:].strip().strip('"'), disks, session)
 
+                        elif (cmd.startswith("FDUMP")):
+                            dump_disk(cmd[5:], lastchar, session)
+                            
                         elif (cmd.startswith("FBYE")):
                             send_data_to_P2000(f"T\x00", session)
                             with sessions_lock:
@@ -971,7 +1120,7 @@ def handle_client_receive(client_socket, disks, session, client_ip, sessions_by_
                         else:
                             send_data_to_P2000(f"T{P2000T_MAGENTA}Onbekend FTP commando\r\n\x00", session)
                         command = b""
-                        if not session.transfer.receiving or not session.connected:
+                        if (not session.file_transfer.receiving and not session.disk_transfer.receiving) or not session.connected:
                             break
 
             except socket.timeout:
@@ -982,7 +1131,8 @@ def handle_client_receive(client_socket, disks, session, client_ip, sessions_by_
     except Exception:
         logger.exception("[FTP] Unexpected error")
     finally:
-        session.transfer.receiving = False
+        session.file_transfer.receiving = False
+        session.disk_transfer.receiving = False
         session.connected = False
         client_socket.close()
 
@@ -1049,7 +1199,11 @@ def server(args, disks):
                 with sessions_lock:
                     previous_session = sessions_by_ip.get(client_ip)
                     if previous_session is None:
-                        session = ClientSession(socket=client_socket, selected_index = 0 if len(disks) == 1 else -1)
+                        session = ClientSession(
+                            socket=client_socket, 
+                            selected_index = 0 if len(disks) == 1 else -1,
+                            dump_path=args.diskimages if args.readonly is False else ""
+                        )
                     else:
                         previous_session.connected = False
                         try:
@@ -1060,6 +1214,7 @@ def server(args, disks):
                         session = ClientSession(
                             socket=client_socket,
                             selected_index=previous_session.selected_index,
+                            dump_path=args.diskimages if args.readonly is False else ""
                         )
                     sessions_by_ip[client_ip] = session
 
@@ -1147,9 +1302,12 @@ def main(args):
                 (disk.index, disk.metadata) = collect_disk_info(infile=disk.fullname)
                 disks.append(disk)
 
-    if not disks:
+    if not disks and (args.diskimages == '' or args.diskimages is None or args.readonly):
         logger.error("[START] No valid disk images found.")
         sys.exit(1)
+
+    if args.diskimages != '' and not args.readonly:
+        logger.info(f"[START] Disk images dump location: {args.diskimages}")    
 
     logger.info(f"Starting server with {len(disks)} 'disks'")
     server(args, disks)
@@ -1165,6 +1323,11 @@ class RawFormatter(argparse.HelpFormatter):
             lines += ['']
         return lines
 
+class OverwriteStreamHandler(logging.StreamHandler):
+    def emit(self, record):
+        self.terminator = '\r' if getattr(record, 'overwrite', False) else '\n'
+        super().emit(record)
+
 program_description = f'''
     FTP file server for hosting P2000T disk and cassette images. Use in combination with the P2000T M2009 modem emulator.
     '''
@@ -1173,7 +1336,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=program_description, formatter_class=RawFormatter)
 
     parser.add_argument('--version', '-v', dest='version',      action='version',      version='%(prog)s {version} {copyright}'.format(version=_VERSION_, copyright=_COPYRIGHT_))
-    parser.add_argument('--file',    '-f', dest='file',         action="extend", default=[], help='input file(s) to serve, wildcard supported', nargs="+")
+    parser.add_argument('--file',    '-f', dest='file',         action='extend',       default=[], help='input file(s) to serve, wildcard supported', nargs="+")
+    parser.add_argument('--images',  '-i', dest='diskimages',   default='',            help="Location for disk images to dump in, if empty no dumps will be allowed")
 
     parser.add_argument('--readonly', '-r', dest='readonly',    action='store_true',   help="Do not allow modifications to the served files")
     
@@ -1192,10 +1356,14 @@ if __name__ == "__main__":
                     (VERBOSE_LEVELV_NUM if args.verbose else \
                     (logging.ERROR if args.silent else logging.INFO)
                     ))
+    handler = OverwriteStreamHandler()
     if logger.level < 20:
-        logging.basicConfig(format='[%(levelname)-8s] %(message)s')
+        #logging.basicConfig(format='[%(levelname)-8s] %(message)s')
+        handler.setFormatter(logging.Formatter('[%(levelname)-8s] %(message)s'))
     else:
-        logging.basicConfig(format='%(message)s')
+        #logging.basicConfig(format='%(message)s')
+        handler.setFormatter(logging.Formatter('%(message)s'))
+    logger.addHandler(handler)
 
     if not args.file:
         parser.error("No files or directory specified.")

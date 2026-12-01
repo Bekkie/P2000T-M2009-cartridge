@@ -47,7 +47,34 @@ examples:
 :#fcd "Spel.dsk"
 :#fload "Tetris*
 ```
-![M2009 modem cartridge](../img/m2009-ftp-client.png)
+![FTP Client](../img/m2009-ftp-client.png)
+
+## FTP senddisk
+
+`src/ftpclient/ftp-senddisk.asm` is assembled into `src/ftpclient/ftp-senddisk.cas`. It runs under JWS-BASIC and
+allows the user to send a complete disk image, track by track, through the M2009 hardware to a host server.
+The transfer speed is approximately 38 kbps, so a 40-track, double-sided disk takes around 70 seconds to transfer.
+Because the disk is sent track by track, any disk type (Zemon, Minitex, JWS, Familiegeheugen, etc.) can be transferred.
+
+Before starting the program, select the number of tracks, drive number, and single- or double-sided mode using Shift+8 (the disk function key) in JWS. Change the number of tracks with the left and right cursor keys, the drive number with keys 1–4, and the number of sides with the S and D keys.
+
+The image is stored on the FTP server selected in the M2009. After startup, this is the first FTP-type server in the phonebook; otherwise, it is the server most recently selected with the FTP client. Start the server with an existing output directory using the `--images` argument. For example, from the repository root:
+
+```powershell
+python src/test-server/myftpserver.py -f "C:\path\to\images\*.dsk" --images "C:\path\to\images"
+```
+
+If `--images` is omitted or the server is started with `--readonly`, FTP senddisk reports a write-protection error ('Geen stopje in 10'). The output directory must already exist and be writable by the server.
+
+Start FTP senddisk, confirm the selected drive, and enter an image name when prompted. If an image with that name already exists, the program asks whether to overwrite it. The server writes the image after it has received all tracks.
+
+If a disk read error occurs, the program asks whether to continue. Continuing sends a zero-filled track in place of the unreadable data, so the resulting image will not be a complete copy of the original disk. This allows partially damaged disks to be transferred, preserving as much data as possible. 
+
+Newly uploaded images are not immediately accessible through the FTP client; the FTP server must first be restarted. The image filename on the server is automatically given a `.dsk` extension. The stored `.dsk` format is compatible with the format used by the P2000 preservation project.
+
+The Basic program (ftp-senddisk) can be downloaded via the internal menu. Use "M2009 Viewdata terminal", dial 001 to connect with the intermal menu. See option 6 to donwload. Save the client on disk or tape first. Restart the P2000T (Viewdata terminal relocates the program when downloading.)
+
+![FTP Senddisk image](../img/m2009-ftp-senddisk.png)
 
 ## Host server
 
@@ -82,6 +109,7 @@ The server options include:
 | `-f`, `--file` | Media file, wildcard, or cassette directory to serve |
 | `-H`, `--host` | IP address to bind; otherwise the host address is detected |
 | `-p`, `--port` | TCP port, default `21` |
+| `-i`, `--images` | Location for disk images to dump in, if empty no dumps will be allowed |
 | `-r`, `--readonly` | Prevent file modification |
 | `-V`, `--verbose` | Enable verbose logging |
 | `-D`, `--debug` | Enable detailed logging |
@@ -105,10 +133,11 @@ The server uses short response codes before text or binary data:
 | Code | Meaning |
 | --- | --- |
 | `T` | Followed by a P2000T-formatted, nul-terminated text string |
-| `S` | Client should receive a file header and begin sending cassette data |
+| `S` | Client send a file header and begin sending cassette data |
 | `U` | Existing filename found; the client asks the user to confirm overwrite |
 | `R` | Server will provide a file header and binary file data |
-| `A`–`Q` | Cartridge/client cassette or protocol error code |
+| `Q` | Client should send a track header and binary track data for all tracks of a disk |
+| `A`–`P` | Cartridge/client cassette or protocol error code |
 
 On the P2000T, `:#FSAVE` transfers cassette data through the M2009 connection. The server parses a 2-byte little-endian file size and start address, followed by the file contents.
 

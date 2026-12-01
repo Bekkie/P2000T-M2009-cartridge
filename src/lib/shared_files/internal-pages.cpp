@@ -88,10 +88,10 @@ static const std::string PAGE_MAINMENU = "\x0C"
     CTRL_CR_LF 
     CTRL_YELLOW_TXT + " 1 " + CTRL_WHITE_TXT + "- Bel nummer uit telefoonboek" +  CTRL_CR_LF
     CTRL_YELLOW_TXT + " 2 " + CTRL_WHITE_TXT + "- Telefoonboek aanpassen" +  CTRL_CR_LF
-    CTRL_CR_LF
     CTRL_YELLOW_TXT + " 3 " + CTRL_WHITE_TXT + "- Toon HELP & Kleurentest" +  CTRL_CR_LF
     CTRL_YELLOW_TXT + " 4 " + CTRL_WHITE_TXT + "- Toon huidige status" +  CTRL_CR_LF
     CTRL_YELLOW_TXT + " 5 " + CTRL_WHITE_TXT + "- FTP client downloaden" +  CTRL_CR_LF
+    CTRL_YELLOW_TXT + " 6 " + CTRL_WHITE_TXT + "- FTP senddisk downloaden" +  CTRL_CR_LF
     CTRL_CR_LF
     CTRL_YELLOW_TXT + " 9 " + CTRL_WHITE_TXT + "- Verbinding verbreken" +  CTRL_CR_LF
     CTRL_BLUE_GRPH + std::string(37, '\x2c') +  CTRL_CR_LF
@@ -557,7 +557,10 @@ void handleLocalMenus(uint8_t data)
                             break;
 #if defined(M2009EMULATOR)                            
                         case 5:
-                            handleSendLocalPage(*DOWNLOAD_PAGES[currentDownloadPage]);
+                            handleSendLocalPage(*DOWNLOAD_PAGES[0][currentDownloadPage]);
+                            break;
+                        case 6:
+                            handleSendLocalPage(*DOWNLOAD_PAGES[1][currentDownloadPage]);
                             break;
 #endif                            
                         case 0:
@@ -612,10 +615,16 @@ void handleLocalMenus(uint8_t data)
             break;
 #if defined(M2009EMULATOR)            
         case '5':
-            LOGIP("Show page 5: Download page");
+            LOGIP("Show page 5: Download ftp-client page");
             currentPage = 5;
             currentDownloadPage = 0;
-            handleSendLocalPage(*DOWNLOAD_PAGES[0]);
+            handleSendLocalPage(*DOWNLOAD_PAGES[0][0]);
+            break;    
+        case '6':
+            LOGIP("Show page 6: Download senddisk page");
+            currentPage = 6;
+            currentDownloadPage = 0;
+            handleSendLocalPage(*DOWNLOAD_PAGES[1][0]);
             break;    
 #endif        
         case '9': 
@@ -996,14 +1005,38 @@ void handleSendLocal(uint8_t data)
             LOGIP("Download page (%02x) page: %d.", data, currentDownloadPage);
             if (data == 0x5F) {  // Start downloading
                 currentDownloadPage = 1;
-                handleSendLocalPage(*DOWNLOAD_PAGES[currentDownloadPage]);
+                handleSendLocalPage(*DOWNLOAD_PAGES[0][currentDownloadPage]);
             }
             if (data == 0x23) { // Send next page
                 currentDownloadPage++;
-                if (currentDownloadPage < NUM_OF_DOWNLOAD_PAGES) {
-                    handleSendLocalPage(*DOWNLOAD_PAGES[currentDownloadPage]);
+                if (currentDownloadPage < DOWNLOAD_PAGE_COUNTS[0]) {
+                    handleSendLocalPage(*DOWNLOAD_PAGES[0][currentDownloadPage]);
                 } else {
-                    data = 0; // Return to main menu
+                    currentDownloadPage = 0;
+                    currentPage = 0;
+                    handleSendLocalPage(PAGE_MAINMENU);
+                }
+            }
+            if (data == '0') { // Back to main menu
+                currentPage = 0;
+                handleSendLocalPage(PAGE_MAINMENU);
+            }
+            break;        
+        case 6:
+            // Handle page 6: donwload pages  (*00 reload is handled globally)
+            LOGIP("Download page (%02x) page: %d.", data, currentDownloadPage);
+            if (data == 0x5F) {  // Start downloading
+                currentDownloadPage = 1;
+                handleSendLocalPage(*DOWNLOAD_PAGES[1][currentDownloadPage]);
+            }
+            if (data == 0x23) { // Send next page
+                currentDownloadPage++;
+                if (currentDownloadPage < DOWNLOAD_PAGE_COUNTS[1]) {
+                    handleSendLocalPage(*DOWNLOAD_PAGES[1][currentDownloadPage]);
+                } else {
+                    currentDownloadPage = 0;
+                    currentPage = 0;
+                    handleSendLocalPage(PAGE_MAINMENU);
                 }
             }
             if (data == '0') { // Back to main menu
