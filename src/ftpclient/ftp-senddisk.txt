@@ -2,11 +2,11 @@
  Verstuur een diskimage via wifi naar
  de P2000T-FTP-server.
 
- Start de server en stel het adres in
- via het adresboek (FTP). Kies daarna
- de gewenste disk en bestandsnaam.
+ Start de server en stel het adres, 
+ IP of gebruik p2000ftp.local als 
+ adres, in het adresboek (type FTP) 
 
-
-
-
-
+ Kies daarna de gewenste disk en 
+ geef een bestandsnaam op. De disk
+ zal track voor track verzonden
+ worden in JWS formaat.

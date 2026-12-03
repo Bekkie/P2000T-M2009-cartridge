@@ -1,0 +1,21 @@
+services:
+  p2000-ftp:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: p2000t-ftp-server
+    restart: unless-stopped
+    # Use 'host' network mode on Linux for mDNS/Zeroconf to work directly on your LAN:
+    network_mode: host
+    # If running Docker on Windows/Mac, remove 'network_mode: host' and use the ports mapping instead:
+    # ports:
+    #   - "21:21"
+    volumes:
+      # Optional: mount a folder for :#FDUMP disk images (without this line the server starts in read-only mode)
+      - ./diskdumps:/dumps
+
+      # optional: mount a custom media folder with extra .dsk or .cas files alongside the standard GitHub collection
+      # - ./my-media:/custom
+
+    # Optional: pass extra parameters to P2000ftpserver.py (e.g., -V for verbose logging)
+    # command: ["-V"]

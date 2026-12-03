@@ -22,6 +22,9 @@
 #include "internal-pages.h"
 #include "teletext-proxy.h"
 #include "teletekst.h"
+#if defined(M2009EMULATOR)
+#include "network.h"
+#endif
  
 
 WiFiClientSecure secureClient;
@@ -353,6 +356,9 @@ void startTeletextConnection(int serverId)
     // Wait 4 seconds before attempting the connection to finish page loading
     teletextConnectionTimer = millis() + 4000;
     
+#if defined(M2009EMULATOR)
+    markInternalMenuDialout();
+#endif
     setConnectionType(connectionType::TELETEXT);
     teletextStatus = connectionStatus::CONNECTING;
 }

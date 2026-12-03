@@ -43,6 +43,7 @@ volatile bool m_activeDialoutConnection = false;     // Active dialout connectio
 uint8_t telnetState = 0;
 uint32_t scc_fifodata = 0;
 connectionType currentConnection = connectionType::DISCONNECTED;
+static bool returnToLocalMenuAfterDisconnect = false;
 
 char timeString[20];
 const char* dagenNL[] = {"zo", "ma", "di", "wo", "do", "vr", "za"};
@@ -305,12 +306,29 @@ const char* connectionTypeName(connectionType type)
 void setConnectionType(connectionType type)
 {
     m_statusPageActive = false;
+    if (type == connectionType::DISCONNECTED) {
+        if (returnToLocalMenuAfterDisconnect) {
+            returnToLocalMenuAfterDisconnect = false;
+            LOG("[Modem] Internal-menu dialout ended; returning to local menu.");
+            currentConnection = connectionType::LOCALMENU;
+            startLocalConnection();
+        } else {
+            LOG("[Modem] Connection type changed to %s.", connectionTypeName(type));
+            currentConnection = type;
+        }
+        return;
+    }
     if (currentConnection == type) {
         return; // No change needed
     }
 
     LOG("[Modem] Connection type changed to %s.", connectionTypeName(type));
     currentConnection = type;
+}
+
+void markInternalMenuDialout()
+{
+    returnToLocalMenuAfterDisconnect = true;
 }
 
 connectionType getConnectionType()
@@ -678,17 +696,22 @@ void networkSetup() {
     WiFi.noLowPowerMode(); // power-save adds up to ~1 s latency to the first TCP connect
     LOG("Wi-Fi connected! IP address: %s\n", WiFi.localIP().toString().c_str());
 
-    // Start mDNS with the hostname "p2000t-m2009" on port 23
-    if (m_answerPort > 0) {
-        if (MDNS.begin("m2009")) {
-            LOG("[mDNS] Started with hostname 'm2009'");
+    // Start mDNS for FTP service discovery, even when this device is client-only.
+    const bool mdnsStarted = MDNS.begin("m2009");
+    if (mdnsStarted) {
+        LOG("[mDNS] Started with hostname 'm2009'");
+        if (m_answerPort > 0) {
             MDNS.addService("viewdata", "tcp", m_answerPort);
             MDNS.addServiceTxt("viewdata", "tcp", "model", "P2000T-M2009");
             MDNS.addService("telnet", "tcp", m_answerPort);
             MDNS.addServiceTxt("telnet", "tcp", "model", "P2000T-M2009");
-            
             MDNS.announce(); 
-        } 
+        }
+    } else {
+        LOG("[mDNS] Failed to start responder/service discovery");
+    }
+
+    if (m_answerPort > 0) {
         answerServer = WiFiServer(m_answerPort);
         answerServer.begin();
         LOG("[Host] Telnet server started on port %d. Waiting for remote callers...", m_answerPort);
@@ -727,6 +750,8 @@ void networkLoop() {
         }
     }
 
+    MDNS.update();
+
     // Check for unexpected disconnection on the internet side
     handleConnectionAlive();
 
@@ -760,8 +785,6 @@ void networkLoop() {
             pollDisconnect();
             break;
     }
-
-    MDNS.update();
 
     if (bResetPending) {
         Serial.println("P2000T RESET detected (GP14)");

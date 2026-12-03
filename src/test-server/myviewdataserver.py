@@ -271,7 +271,7 @@ if __name__ == "__main__":
         "Viewdata-Server._http._tcp.local.",
         addresses=[socket.inet_aton(ipaddress)],
         port=args.port,
-        properties={"info": "Viewdata Test Server", "model": "Pyton Sever"},
+        properties={"info": "Viewdata Test Server", "model": "Python Server"},
         server="viewdata-server.local."
     )
 

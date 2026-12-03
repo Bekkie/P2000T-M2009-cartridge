@@ -9,6 +9,7 @@ Firmware and development tools for connecting a Philips P2000T to network servic
 | `m2009-emulator` | Raspberry Pi Pico W (RP2040) | Emulates the Miniware M2009 autodial/auto-answer modem and provides network access for the P2000T. |
 | `viditel-modem-emulator` | ESP32 Dev Module | Emulates a serial V.24 Viditel modem and connects the P2000T to Viewdata and other network services. |
 | `ftpclient` | Native build tools | Assembles the P2000T FTP client and FTP senddisk cassette and image and generates download pages used by the M2009 firmware. |
+| `p2000ftp-server` | Native build tools | Packages the P2000 FTP server GUI as a standalone Windows or Linux executable. |
 
 The embedded projects share code in `lib/shared_files/`. Board-specific pin assignments and build definitions are in `lib/shared_files/config.h` and `platformio.ini`.
 
@@ -39,6 +40,26 @@ pio run -e ftpclient
 ```
 
 The generated cassette image is written to `ftpclient/ftp-client.cas`; generated M2009 download-page data is written to `m2009-emulator/download_pages.h`.
+
+## Standalone FTP server
+
+Install the packaging and application dependencies into the system Python used for the build. The build script selects `py -3` on Windows and `python3` on Linux, falling back to PlatformIO's Python if needed:
+
+```sh
+# Windows
+py -3 -m pip install pyinstaller pillow zeroconf
+
+# Linux
+python3 -m pip install pyinstaller pillow zeroconf
+```
+
+Build on the target operating system from the repository root:
+
+```powershell
+pio run -e p2000ftp-server
+```
+
+The executable is written to `dist/p2000ftp-server/windows/P2000ftp-server.exe` on Windows or `dist/p2000ftp-server/linux/P2000ftp-server` on Linux. Build separately on each operating system; PyInstaller does not cross-compile between Windows and Linux. The GUI configuration is stored beside the executable (or in the user's home directory if that location is read-only).
 
 ## Firmware outputs
 

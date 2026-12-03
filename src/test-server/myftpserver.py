@@ -31,7 +31,7 @@ Usage:
     -v, --version   Show the server version and exit
     
     -H, --host      Specify the host address for the server (default: own IP)
-    -p, --port      Specify the port to run the server on (default: 21)
+    -p, --port      Specify the port to run the server on (default: 8082)
     -r, --readonly  Do not allow modifications to the served files
     
     -V, --verbose   Enable verbose logging
@@ -113,10 +113,10 @@ import threading
 import time
 import os
 import errno
-import msvcrt
 import signal
 import sys
 import glob
+import ipaddress
 import logging
 import textwrap
 import argparse
@@ -127,7 +127,7 @@ from dataclasses import dataclass, field
 # P2000T FTP Server for M2009 Emulator
 # TODO: Grafical user interface for the server (GUI Unix and Windows)
 
-_VERSION_ = "1.0"
+_VERSION_ = "1.1"
 _COPYRIGHT_ = "(c) Bart Eversdijk '2026. All rights reserved."
 
 # Setup logger and add verbose logging level (-V option)
@@ -1015,6 +1015,72 @@ def store_cassette_image(transfer, disks, session):
                 disks[session.selected_index].index[i] = indexentry
                 break
 
+
+def scan_media_files(args):
+    disks = []
+    cassette_directories = {}
+    
+    # Scan for disk image files matching the provided pattern (single, multiple files and/or wildcard patterns)
+    logger.verbose(f"[START] Starting search for disk images with patterns: {args.file}")
+    for pattern in args.file:
+        # Search for disk images and cassette files matching the current pattern.
+        logger.info(f"[START] Searching for media images in: {pattern}")
+
+        mediaimages = glob.glob(pattern, recursive=True)
+        if os.path.isdir(pattern):
+            mediaimages = []
+            for extension in ("cas", "dsk"):
+                media_pattern = os.path.join(pattern, "**", f"*.{extension}")
+                mediaimages.extend(glob.glob(media_pattern, recursive=True))
+        elif not mediaimages:
+            if os.path.isfile(pattern):
+                mediaimages = [pattern]
+            else:
+                logger.debug(f"[START] Skipping missing file/pattern: {pattern}")
+                continue
+
+        cassette_root = os.path.abspath(pattern if os.path.isdir(pattern) else os.path.dirname(pattern) or ".")
+        for match in mediaimages:
+            if os.path.isfile(match):
+
+                if match.lower().endswith(".cas"):
+                    # Handle cassette files by creating or retrieving a MediaEntry for the containing directory
+                    directory = os.path.dirname(os.path.abspath(match))
+                    cassette_disk = cassette_directories.get(directory)
+                    if cassette_disk is None:
+                        relative_directory = os.path.relpath(directory, cassette_root)
+                        cassette_name = (
+                            os.path.basename(cassette_root)
+                            if relative_directory == "."
+                            else relative_directory.replace(os.sep, "/")
+                        )
+                        cassette_disk = MediaEntry(
+                            fullname=directory,
+                            name=cassette_name,
+                            writeprotected=args.readonly,
+                            index=[],
+                            type="C",
+                        )
+                        cassette_directories[directory] = cassette_disk
+                        disks.append(cassette_disk)
+
+                    for i in extract_casssette_index_item(match):
+                        cassette_disk.index.append(i)
+                    continue
+
+                
+                disk = MediaEntry(fullname=match)
+                disk.name = os.path.basename(disk.fullname)
+                if args.readonly:
+                    disk.writeprotected = True
+                else:
+                    disk.writeprotected = not os.access(disk.fullname, os.W_OK)
+                disk.type = "D"
+                (disk.index, disk.metadata) = collect_disk_info(infile=disk.fullname)
+                disks.append(disk)
+    return disks                
+
+
 # ----- server handling  --------------------------------------------------------------------------------------------------------
 def send_data_to_P2000(payload, session):
     """Send data to the P2000 client."""
@@ -1128,6 +1194,7 @@ def handle_client_receive(client_socket, disks, session, client_ip, sessions_by_
             except OSError as error:
                 logger.info("[FTP] Socket closed or replaced: %s", error)
                 break
+            
     except Exception:
         logger.exception("[FTP] Unexpected error")
     finally:
@@ -1137,64 +1204,76 @@ def handle_client_receive(client_socket, disks, session, client_ip, sessions_by_
         client_socket.close()
 
 
-def signal_handler(sig, frame):
-    """Stop server on Ctrl+C"""
-    global running, server_socket
-    running = False
-    logger.info("[SIGNAL] Server stopped via Ctrl+C.")
-    try:
-        server_socket.close()
-    except Exception:
-        pass
-    sys.exit(0) 
-
 def server(args, disks):
     global running, server_socket
     sessions_by_ip = {}
     sessions_lock = threading.Lock()
-    signal.signal(signal.SIGINT, signal_handler)
+
     # Start de TCP Server
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
-    if args.host == "":
+    bind_host = args.host or "0.0.0.0"
+    mdns_ip = None
+    if bind_host == "0.0.0.0":
         try:
-            args.host = socket.gethostbyname(socket.gethostname())
-        except socket.gaierror:
-            logger.error(f"[SERVER] Cannot discover IP address, Choose one manually with -H.")
-            exit(1)
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                probe.connect(("8.8.8.8", 80))
+                mdns_ip = probe.getsockname()[0]
+        except OSError as error:
+            logger.warning("[SERVER] Could not determine LAN address for mDNS: %s", error)
+    else:
+        try:
+            mdns_ip = socket.gethostbyname(bind_host)
+        except OSError as error:
+            logger.error("[SERVER] Could not resolve bind address %s: %s", bind_host, error)
+            sys.exit(1)
+
+    if mdns_ip is not None and ipaddress.ip_address(mdns_ip).is_loopback:
+        logger.info("[SERVER] Loopback-only bind; mDNS service will not be advertised.")
+        mdns_ip = None
 
     try:
-        server_socket.bind((args.host, args.port))
+        server_socket.bind((bind_host, args.port))
     except OSError as e:
         if e.errno == errno.EADDRINUSE:
-            logger.error(f"[Error] Port {args.port} in use. Choose another port with -p.")
+            logger.error(f"[Error] Port {args.port} in use. Choose another port (-p or gui).")
         else:
-            logger.error(f"New error on {args.host} : {args.port}: {e}")
+            logger.error(f"New error on {bind_host} : {args.port}: {e}")
         sys.exit(1)
 
     # Start mDNS service for local network discovery
-    service_info = ServiceInfo(
-        "_ftp._tcp.local.",
-        "p2000ftp._ftp._tcp.local.",
-        addresses=[socket.inet_aton(args.host)],
-        port=args.port,
-        properties={"info": "FTP Test Server", "model": "P2000T Ftp Sever"},
-        server="p2000ftp.local."
-    )
+    service_info = None
+    if mdns_ip is not None:
+        service_info = ServiceInfo(
+            "_ftp._tcp.local.",
+            "p2000ftp._ftp._tcp.local.",
+            addresses=[socket.inet_aton(mdns_ip)],
+            port=args.port,
+            properties={"info": "FTP Test Server", "model": "P2000T Ftp Sever"},
+            server="p2000ftp.local."
+        )
 
-    logger.info("mDNS-service registreren...")
-    zeroconf.register_service(service_info)
+        logger.info("mDNS-service registreren...")
+        try:
+            zeroconf.unregister_service(service_info)
+        except Exception:
+            pass
+        zeroconf.register_service(service_info, allow_name_change=True)
     
     server_socket.listen()
     server_socket.settimeout(0.1)
 
-    logger.info(f"[SERVER] Server running. Listening on port {args.port}...")
+    logger.info(
+        "[SERVER] Server running. Listening on %s:%s",
+        mdns_ip or bind_host,
+        args.port,
+    )
 
     try:
         while running:
             try:
                 client_socket, client_address = server_socket.accept()
-                logger.info(f"\n[SERVER] Visitor: {client_address}")
+                logger.info(f"[SERVER] Visitor: {client_address}")
                 client_ip = client_address[0]
                 with sessions_lock:
                     previous_session = sessions_by_ip.get(client_ip)
@@ -1202,7 +1281,7 @@ def server(args, disks):
                         session = ClientSession(
                             socket=client_socket, 
                             selected_index = 0 if len(disks) == 1 else -1,
-                            dump_path=args.diskimages if args.readonly is False else ""
+                            dump_path=args.diskimages
                         )
                     else:
                         previous_session.connected = False
@@ -1214,12 +1293,9 @@ def server(args, disks):
                         session = ClientSession(
                             socket=client_socket,
                             selected_index=previous_session.selected_index,
-                            dump_path=args.diskimages if args.readonly is False else ""
+                            dump_path=args.diskimages
                         )
                     sessions_by_ip[client_ip] = session
-
-                while msvcrt.kbhit():
-                    msvcrt.getch()
                     
                 time.sleep(1.0)
                 
@@ -1237,77 +1313,28 @@ def server(args, disks):
         logger.info("[SERVER] Server stopted via Ctrl+C.")
     finally:
         running = False
+        if service_info is not None:
+            try:
+                zeroconf.unregister_service(service_info)
+            except Exception:
+                pass
         server_socket.close()
 
 # ----- main entry point --------------------------------------------------------------------------------------------------------
 def main(args):
-    disks = []
-    cassette_directories = {}
-
     logger.info("*** P2000T FTP Server ****")
-    # Scan for disk image files matching the provided pattern (single, multiple files and/or wildcard patterns)
-    logger.verbose(f"[START] Starting search for disk images with patterns: {args.file}")
-    for pattern in args.file:
-        # Seach for disk image (.dsk) files matching the current pattern AND directories containing .cas files
-        logger.info(f"[START] Searching for media images in: {pattern}")
-
-        mediaimages = glob.glob(pattern, recursive=True)
-        if os.path.isdir(pattern):
-            cassette_pattern = os.path.join(pattern, "**", "*.cas")
-            mediaimages = glob.glob(cassette_pattern, recursive=True)
-        elif not mediaimages:
-            if os.path.isfile(pattern):
-                mediaimages = [pattern]
-            else:
-                logger.debug(f"[START] Skipping missing file/pattern: {pattern}")
-                continue
-
-        cassette_root = os.path.abspath(pattern if os.path.isdir(pattern) else os.path.dirname(pattern) or ".")
-        for match in mediaimages:
-            if os.path.isfile(match):
-
-                if match.lower().endswith(".cas"):
-                    # Handle cassette files by creating or retrieving a MediaEntry for the containing directory
-                    directory = os.path.dirname(os.path.abspath(match))
-                    cassette_disk = cassette_directories.get(directory)
-                    if cassette_disk is None:
-                        relative_directory = os.path.relpath(directory, cassette_root)
-                        cassette_name = (
-                            os.path.basename(cassette_root)
-                            if relative_directory == "."
-                            else relative_directory.replace(os.sep, "/")
-                        )
-                        cassette_disk = MediaEntry(
-                            fullname=directory,
-                            name=cassette_name,
-                            writeprotected=args.readonly,
-                            index=[],
-                            type="C",
-                        )
-                        cassette_directories[directory] = cassette_disk
-                        disks.append(cassette_disk)
-
-                    for i in extract_casssette_index_item(match):
-                        cassette_disk.index.append(i)
-                    continue
-
-                
-                disk = MediaEntry(fullname=match)
-                disk.name = os.path.basename(disk.fullname)
-                if args.readonly:
-                    disk.writeprotected = True
-                else:
-                    disk.writeprotected = not os.access(disk.fullname, os.W_OK)
-                disk.type = "D"
-                (disk.index, disk.metadata) = collect_disk_info(infile=disk.fullname)
-                disks.append(disk)
-
+    disks = scan_media_files(args)
+    
     if not disks and (args.diskimages == '' or args.diskimages is None or args.readonly):
         logger.error("[START] No valid disk images found.")
         sys.exit(1)
 
-    if args.diskimages != '' and not args.readonly:
-        logger.info(f"[START] Disk images dump location: {args.diskimages}")    
+    if args.diskimages != '':
+        if os.path.exists(args.diskimages) and os.path.isdir(args.diskimages) and os.access(args.diskimages, os.W_OK):
+            logger.info(f"[START] Disk images dump location: {args.diskimages}")    
+        else:
+            logger.error(f"[START] Disk images location '{args.diskimages}' is invalid or not writable.")
+            sys.exit(1)
 
     logger.info(f"Starting server with {len(disks)} 'disks'")
     server(args, disks)
@@ -1342,7 +1369,7 @@ if __name__ == "__main__":
     parser.add_argument('--readonly', '-r', dest='readonly',    action='store_true',   help="Do not allow modifications to the served files")
     
     parser.add_argument("--host",     '-H', dest='host',        default="",            help="Host address for the server (default: 127.0.0.1)")
-    parser.add_argument("--port",     '-p', dest='port',        type=int, default=21,  help="Port for the server (default: 21)\n")
+    parser.add_argument("--port",     '-p', dest='port',        type=int, default=8082,  help="Port for the server (default: 8082)\n")
 
     parser.add_argument('--debug',   '-D', dest='debug',        action='store_true',   help="Show detailed and debug information")
     parser.add_argument('--verbose', '-V', dest='verbose',      action='store_true',   help="Show detailed information")

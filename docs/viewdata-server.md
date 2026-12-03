@@ -35,6 +35,8 @@ Command-line options:
 
 Create an mDNS service named `viewdata-server.local` with the `_http._tcp` service type. Allow the selected TCP port through the Windows firewall.
 
+The M2009 and Viditel clients can use `viewdata-server.local` without a port; they discover it from the `_http._tcp` DNS-SD record. An explicitly configured port takes precedence.
+
 ## Built-in pages
 
 The server sends a main menu after a client connects. Menu keys are:

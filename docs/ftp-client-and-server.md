@@ -43,7 +43,7 @@ Server selection is handled through the modem phonebook:
 ```
 examples:
 ```
-:#fserver "viewdata-server.local:8080"
+:#fserver "p2000ftp.local"
 :#fcd "Spel.dsk"
 :#fload "Tetris*
 ```
@@ -76,14 +76,16 @@ The Basic program (ftp-senddisk) can be downloaded via the internal menu. Use "M
 
 ![FTP Senddisk image](../img/m2009-ftp-senddisk.png)
 
-## Host server
+# FTP Host server
+
+## Python Commandline Server
 
 `src/test-server/myftpserver.py` is a Python socket server for the P2000T M2009 emulator. It advertises `p2000ftp.local` with mDNS and supports JWS disk images and P2000T cassette directories.
 
 From the repository root:
 
 ```powershell
-python src/test-server/myftpserver.py -f "C:\path\to\media\*.dsk" -H 192.168.1.100 -p 21
+python src/test-server/myftpserver.py -f "C:\path\to\media\*.dsk" -H 192.168.1.100 -p 8082
 ```
 
 Other examples:
@@ -108,14 +110,60 @@ The server options include:
 | --- | --- |
 | `-f`, `--file` | Media file, wildcard, or cassette directory to serve |
 | `-H`, `--host` | IP address to bind; otherwise the host address is detected |
-| `-p`, `--port` | TCP port, default `21` |
+| `-p`, `--port` | TCP port, default `8082` |
 | `-i`, `--images` | Location for disk images to dump in, if empty no dumps will be allowed |
 | `-r`, `--readonly` | Prevent file modification |
 | `-V`, `--verbose` | Enable verbose logging |
 | `-D`, `--debug` | Enable detailed logging |
 | `-S`, `--silent` | Suppress normal output |
 
-Allow the selected TCP port through the Windows firewall. If mDNS does not work, use `:#FSERVER"host:port"` on the P2000T.
+Allow the selected TCP port through the Windows firewall. To let the P2000T discover the advertised FTP port through DNS-SD, use `:#FSERVER"p2000ftp.local"`. If service discovery is unavailable, specify the port explicitly with `:#FSERVER"host:port"`.
+
+## Standalone GUI FTP server
+
+The repository includes `src/test-server/P2000ftpserver.py`, a graphical interface for configuring and running the FTP server. Standalone builds are published with the project releases for Windows, Linux, and macOS. The release assets are `P2000ftp-server-windows.exe`, `P2000ftp-server-linux`, and `P2000ftp-server-macos.zip` (containing `P2000T_FTP_Server.app`). Download the asset for your operating system, extract it if needed, and run the executable or app directly. Python is not required to run these release builds, and no command-line options are needed.
+
+When building locally with PlatformIO, the Windows and Linux executables are created at `dist/p2000ftp-server/windows/P2000ftp-server.exe` and `dist/p2000ftp-server/linux/P2000ftp-server`, respectively. The macOS release is built separately as an app bundle.
+
+To build the standalone Windows or Linux executable locally, install the build dependencies used by the project and run:
+
+```powershell
+pio run -e p2000ftp-server
+```
+
+The GUI lets you configure:
+
+- **Media folder:** a folder containing `.dsk` images and/or `.cas` files.
+- **Disk dump folder:** an optional, writable destination for disk images sent by FTP senddisk.
+- **Host IP and port:** select the network interface and listening port. The default port is `8082`.
+- **Read-only mode:** prevent writes to the server.
+- **Log level:** choose `INFO`, `VERBOSE`, `DEBUG`, or `SILENT`; the level can also be changed while the server is running.
+- **Automatic start:** start the server when the GUI opens.
+
+Click **Start Server** to start serving and **Stop Server** to stop it. The log and status bar show server messages, connection activity, media counts, command counts, and disk-dump progress. Settings are saved when the server starts and when the window closes. Allow the selected TCP port through the host firewall. Use `:#FSERVER"p2000ftp.local"` for DNS-SD port discovery, or specify `:#FSERVER"host:port"` explicitly if discovery is unavailable.
+
+![FTP Senddisk image](../img/FTP-server-gui.png)
+
+## FTP server in Docker container 
+
+Recommended for servers / NAS / Raspberry Pi.
+The Docker container automatically downloads the full [p2000t/software](https://github.com/p2000t/software) Software Preservation collection (`disks` and `cassettes`) and refreshes it each time the container is restarted with `docker compose restart`.
+
+**Quick start with `docker run`:**
+```bash
+# Read-only (default p2000t/software collection):
+docker run -d --name p2000t-ftp --network host --restart unless-stopped \
+  ghcr.io/bekkie/p2000t-ftp-server:latest
+
+# Include disk dumps (/dumps) and a custom media directory (/custom):
+docker run -d --name p2000t-ftp --network host --restart unless-stopped \
+  -v ./diskdumps:/dumps \
+  -v ./my-media:/custom \
+  ghcr.io/bekkie/p2000t-ftp-server:latest
+```
+* **Without `-v ...:/dumps`:** The server automatically starts in *read-only* mode (`-r`) and informs the P2000T that saving and disk dumps are unavailable.
+* **Without `-v ...:/custom`:** Only the default `disks` and `cassettes` from `p2000t/software` are served.
+
 
 ## Media formats
 
@@ -147,3 +195,6 @@ On the P2000T, `:#FSAVE` transfers cassette data through the M2009 connection. T
 - If no media appears, provide at least one valid `.dsk` file or a directory containing `.cas` files.
 - If saving fails, use a cassette directory and verify that write access is enabled.
 - Use `-V` or `-D` to diagnose media indexing and socket commands.
+
+### Credits
+* De GUI maakt gebruik van het **Bedstead** font (gebaseerd op de Mullard SAA5050 teletext-chip uit de Philips P2000T) van Ben Harris (Public Domain).

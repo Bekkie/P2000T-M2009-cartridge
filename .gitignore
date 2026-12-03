@@ -1,9 +1,16 @@
 .pio/
 .vscode/
+__pycache__/
+*.py[cod]
+dist/
+build/
 src/ftpclient/*.obj
 pcb/*/*.lck
 pcb/*/*backups/
 *.bak
-src/tools/_pycache__/*
+src/tools/__pycache__/*
+src/test-server/p2000ftp_config.json
+src/test-server/P2000T_FTP_Server.spec
+src/test-server/assets/P2000T_icon.icns
 src/m2009-emulator/download_pages.h
 

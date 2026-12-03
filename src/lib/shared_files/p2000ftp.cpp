@@ -89,6 +89,11 @@ static bool isValidServerUrl(const std::string& url)
     return !numericHost || (validIpv4 && labelCount == 4);
 }
 
+static void parseFtpUrl(const std::string& url)
+{
+    parseUrlWithMdnsService(url, "ftp", ftpHost, ftpPort, DEFAULT_FTP_PORT);
+}
+
 void disconnectFtp()
 {
     // Implementation for disconnecting the ftp connection
@@ -143,7 +148,7 @@ bool openFtpConnection(std::string url)
     customServerUrl = url;
     selectedServerIdx = -1;
 
-    parseUrl(url, ftpHost, ftpPort, DEFAULT_FTP_PORT);
+    parseFtpUrl(url);
     digitalWrite(PIN_LED_RED, LED_ON);
     ftpCommandCapture = "";
     ftpStatus = connectionStatus::CONNECTING;
@@ -245,7 +250,7 @@ void handleFtpServerCommand(const std::string& command)
             selectedServerIdx = serverIdx;
             customServerUrl = "";
 
-            parseUrl(std::string(phonebook[serverIdx].url), ftpHost, ftpPort, DEFAULT_FTP_PORT);
+            parseFtpUrl(std::string(phonebook[serverIdx].url));
 
             LOGFTP("Selected server %d: %s", selectedServerIdx, phonebook[selectedServerIdx].url);
             snprintf(buffer, sizeof(buffer), "%sUw keuze:%s%-16s (%c)", P2000T_GREEN,
@@ -267,7 +272,7 @@ void handleFtpServerCommand(const std::string& command)
             if (isValidServerUrl(url)) {
                 customServerUrl = url;
                 selectedServerIdx = -1;
-                parseUrl(url, ftpHost, ftpPort, DEFAULT_FTP_PORT);
+                parseFtpUrl(url);
 
                 sendStringToP2000(P2000T_GREEN  "Server:"  P2000T_YELLOW + std::string(customServerUrl));
             } else {
@@ -376,7 +381,7 @@ void handleFtp(uint8_t data)
                                 && phonebook[i].type == ServerType::P2000FTP) {
                                 LOGFTP("Select server %d: %s", i, phonebook[i].name);
                                 selectedServerIdx = i; 
-                                parseUrl(std::string(phonebook[i].url), ftpHost, ftpPort, DEFAULT_FTP_PORT);
+                                parseFtpUrl(std::string(phonebook[i].url));
                                 break;
                             }
                         }

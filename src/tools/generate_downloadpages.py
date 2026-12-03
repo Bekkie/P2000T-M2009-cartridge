@@ -122,13 +122,13 @@ def build_m2009_frames(cas_path: Path | str, base_page: int = 5, output_dir: Pat
   # 1. Startpage
   page_intro = (
       f'\x1b\x43    === M2009 MODEM EMULATOR === \r\n'
-      f'\x1B\x52' + f'p' * 37 + f'\r\n\r\n'
+      f'\x1B\x54' + f'p' * 37 + f'\r\n\r\n'
       f'\x1b\x44Bestand:\x1b\x1b\x43{prog_name:<16}\x1b\x46{file_ext:<3} {chr(file_type)}\r\n'
       f'\x1b\x44Grootte:\x1b\x46{len(payload)} bytes ({num_blocks} pagina\'s)\r\n\r\n'
       f'\x1b\x42   Druk nu op\x1B\x48SHIFT + START\x1B\x49om het\r\n'
       f'\x1b\x42      downloaden te starten.\r\n\r\n'
       f'{description}'
-      f'\x1B\x52' + f'p' * 37 + f'\r\n'
+      f'\x1B\x54' + f'p' * 37 + f'\r\n'
       f'\x1b\x43Druk op 0 voor het hoofdmenu.'
   ).encode('ascii')
   add_page(str(base_page), page_intro)
@@ -171,7 +171,7 @@ def build_m2009_frames(cas_path: Path | str, base_page: int = 5, output_dir: Pat
     page_letter = chr(ord('a') + idx)
     page_content = bytearray()
     page_content.extend(b'\x1b\x43    === M2009 MODEM EMULATOR === \r\n'
-          b'\x1B\x52' + b'p' * 37 + b'\r\n')
+          b'\x1B\x54' + b'p' * 37 + b'\r\n')
 
     page_content.extend(b'\x1b>')
     if idx == 0:
@@ -185,7 +185,7 @@ def build_m2009_frames(cas_path: Path | str, base_page: int = 5, output_dir: Pat
   # Success page
   page_outro = (
       f'\x1b\x43    === M2009 MODEM EMULATOR === \r\n'
-      f'\x1B\x52' + f'p' * 37 + f'\r\n\r\n'
+      f'\x1B\x54' + f'p' * 37 + f'\r\n\r\n'
       f'\r\n\x1b\x42\x1b\x4d      DOWNLOAD VOLTOOID\r\n\r\n\r\n'
       f'\x1b\x47Het programma ({len(payload)} bytes) is\r\n'
       f' in het geheugen opgeslagen.\r\n\r\n'
@@ -194,7 +194,7 @@ def build_m2009_frames(cas_path: Path | str, base_page: int = 5, output_dir: Pat
       f' op disk of cassette.\r\n\r\n'
       f' Keer terug in de terminal met <START>.\r\n\r\n\r\n' 
       f'\x1b\x43Druk op 0 voor het hoofdmenu.\r\n\r\n\r\n\r\n\r'
-      f'\x1B\x52' + f'p' * 37
+      f'\x1B\x54' + f'p' * 37
   ).encode('ascii')
   add_page(f'{base_page}{end_letter}', page_outro)
 

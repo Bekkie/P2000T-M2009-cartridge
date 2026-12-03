@@ -67,6 +67,7 @@ inline void sendFifoCommand(FifoCommand cmd)
 
 void networkSetup();
 void networkLoop();
+void markInternalMenuDialout();
 bool isRxQueueEmpty();
 bool isRxQueueFull();
 void clearRxQueue();

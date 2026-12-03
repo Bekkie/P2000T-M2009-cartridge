@@ -240,7 +240,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": "4.2"
+      "sch_revision": "v1.1"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -667,7 +667,7 @@
   "sheets": [
     [
       "1b1d689b-c32f-4beb-a346-64f35f85a6e1",
-      "p2000t-m2009-cartridge-v4"
+      "p2000t-m2009-cartridge"
     ]
   ],
   "text_variables": {},

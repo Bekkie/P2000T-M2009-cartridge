@@ -9,6 +9,7 @@
 extern std::string GoodByStr;
 
 void startViewdataConnection(int serverId);
+void beginViewdataMdnsLookup();
 bool openViewdataConnection(std::string url);
 void disconnectViewdata();
 void handleViewdata(uint8_t data);
@@ -19,3 +20,7 @@ extern void disconnect();
 extern void handleSendByte(uint8_t data);
 extern void setConnectionType(connectionType type);
 void parseUrl(const std::string& url, std::string& outHost, int& outPort, int defaultPort);
+bool urlHasExplicitPort(const std::string& url);
+void parseUrlWithMdnsService(const std::string& url, const char* service,
+							 std::string& outHost, int& outPort, int defaultPort,
+							 const char* fallbackService = nullptr);

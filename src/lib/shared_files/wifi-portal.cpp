@@ -755,15 +755,15 @@ void readPhoneBook() {
     strlcpy(phonebook[4].url, "https://teletekst-data.nos.nl/json/", sizeof(phonebook[0].url));
     phonebook[4].type = ServerType::TELETEXT;
 
-    strncpy(phonebook[5].number, "043", sizeof(phonebook[0].number));
+    strncpy(phonebook[5].number, "030", sizeof(phonebook[0].number));
     strncpy(phonebook[5].name, "MyViewDataSvr", sizeof(phonebook[0].name));
-    strncpy(phonebook[5].url, "viewdata-server.local:8080", sizeof(phonebook[0].url));
+    strncpy(phonebook[5].url, "viewdata-server.local", sizeof(phonebook[0].url));
     phonebook[5].type = ServerType::VIEWDATA;
 
 #if defined(M2009EMULATOR)    
     strlcpy(phonebook[6].number, "---", sizeof(phonebook[0].number));
     strlcpy(phonebook[6].name, "P2000Tftp Server", sizeof(phonebook[0].name));
-    strlcpy(phonebook[6].url, "p2000ftp.local:8082", sizeof(phonebook[0].url));
+    strlcpy(phonebook[6].url, "p2000ftp.local", sizeof(phonebook[0].url));
     phonebook[6].type = ServerType::P2000FTP;
 #endif    
 

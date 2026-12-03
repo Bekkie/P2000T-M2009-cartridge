@@ -24,6 +24,7 @@ struct TeletextPage {
 #define CONNECTING_TITLE "      Verbinden met server:"
 
 void teletextInfoPage(std::string title, std::string message1, std::string message2);
+void teletextSentString(std::string message);
 void disconnectTeletext(const char * reason);
 void startTeletextConnection(int serverId);
 bool openTeletextConnection(std::string url);

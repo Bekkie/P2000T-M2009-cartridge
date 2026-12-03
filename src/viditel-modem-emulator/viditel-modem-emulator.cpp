@@ -329,15 +329,20 @@ void setup() {
     // Configure NTP time synchronization
     initTime();
 
-    // Start mDNS with the hostname "p2000t-m2009" on port 23
-    if (m_answerPort > 0) {
-        if (MDNS.begin("viditel")) {
-            LOG("[mDNS] Started with hostname 'viditel'");
+    // Start mDNS for service discovery, even when this device is client-only.
+    if (MDNS.begin("viditel")) {
+        LOG("[mDNS] Started with hostname 'viditel'");
+        if (m_answerPort > 0) {
             MDNS.addService("viewdata", "tcp", m_answerPort);
             MDNS.addServiceTxt("viewdata", "tcp", "model", "P2000T-Viditel");
             MDNS.addService("telnet", "tcp", m_answerPort);
             MDNS.addServiceTxt("telnet", "tcp", "model", "P2000T-Viditel");
-        } 
+        }
+    } else {
+        LOG("[mDNS] Failed to start responder/service discovery");
+    }
+
+    if (m_answerPort > 0) {
         answerServer = WiFiServer(m_answerPort);
         answerServer.begin();
         LOG("[Host] Telnet server started on port %d. Waiting for remote callers...", m_answerPort);
