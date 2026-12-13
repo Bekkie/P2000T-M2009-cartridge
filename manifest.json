@@ -1,6 +1,6 @@
 {
   "name": "Viditel Modem Emulator (ESP32-WROOM-DA)",
-  "version": "v1.0.0",
+  "version": "v1.1",
   "new_install_prompt_erase": true,
   "builds": [
     {
