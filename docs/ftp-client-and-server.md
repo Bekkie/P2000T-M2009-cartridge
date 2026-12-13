@@ -113,6 +113,8 @@ The server options include:
 | `-p`, `--port` | TCP port, default `8082` |
 | `-i`, `--images` | Location for disk images to dump in, if empty no dumps will be allowed |
 | `-r`, `--readonly` | Prevent file modification |
+| `-w`, `---watch` | Watch served media files and refresh the disk list when they change |
+| `-m`, `--media-check-interval` |  Interval in seconds to check for media changes, default `10 seconds` |
 | `-V`, `--verbose` | Enable verbose logging |
 | `-D`, `--debug` | Enable detailed logging |
 | `-S`, `--silent` | Suppress normal output |
