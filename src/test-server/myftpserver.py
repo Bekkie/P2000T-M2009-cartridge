@@ -28,6 +28,8 @@ Usage:
   Options:
     -h, --help      Show this help message and exit
     -f, --file      Specify the directory to serve media files from (multiple files and wildcard supported)
+    -w  --watch     Watch served media files and refresh the media list when they change
+    -m, --media-check-interval  Specify the interval in seconds to check for media changes (default: 10)
     -v, --version   Show the server version and exit
     
     -H, --host      Specify the host address for the server (default: own IP)
@@ -124,10 +126,7 @@ import struct
 from zeroconf import ServiceInfo, Zeroconf
 from dataclasses import dataclass, field
 
-# P2000T FTP Server for M2009 Emulator
-# TODO: Grafical user interface for the server (GUI Unix and Windows)
-
-_VERSION_ = "1.1"
+_VERSION_ = "1.2"
 _COPYRIGHT_ = "(c) Bart Eversdijk '2026. All rights reserved."
 
 # Setup logger and add verbose logging level (-V option)
@@ -239,7 +238,6 @@ class ClientSession:
     connected: bool = True
 
 running = True
-
 
 # --- Helper functions for formatting and file operations ---------------------------
 def format_hex_text(data, bytes_per_line=32, column_size=8):
@@ -1016,6 +1014,30 @@ def store_cassette_image(transfer, disks, session):
                 break
 
 
+def get_media_file_snapshot(args):
+    media_files = set()
+    for pattern in args.file:
+        mediaimages = glob.glob(pattern, recursive=True)
+        if os.path.isdir(pattern):
+            mediaimages = []
+            for extension in ("cas", "dsk"):
+                media_pattern = os.path.join(pattern, "**", f"*.{extension}")
+                mediaimages.extend(glob.glob(media_pattern, recursive=True))
+        elif not mediaimages and os.path.isfile(pattern):
+            mediaimages = [pattern]
+
+        for filename in mediaimages:
+            if not os.path.isfile(filename) or not filename.lower().endswith((".cas", ".dsk")):
+                continue
+            try:
+                stat = os.stat(filename)
+            except OSError:
+                continue
+            media_files.add((os.path.abspath(filename), stat.st_mtime_ns, stat.st_size))
+
+    return tuple(sorted(media_files))
+
+
 def scan_media_files(args):
     disks = []
     cassette_directories = {}
@@ -1208,6 +1230,9 @@ def server(args, disks):
     global running, server_socket
     sessions_by_ip = {}
     sessions_lock = threading.Lock()
+    watch_snapshot = get_media_file_snapshot(args) if args.watch_files else None
+    check_interval = getattr(args, "media_check_interval", 10.0)
+    next_watch_check = time.monotonic() + check_interval
 
     # Start de TCP Server
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -1271,6 +1296,30 @@ def server(args, disks):
 
     try:
         while running:
+            if args.watch_files and time.monotonic() >= next_watch_check:
+                next_watch_check = time.monotonic() + check_interval
+                current_snapshot = get_media_file_snapshot(args)
+                if current_snapshot != watch_snapshot:
+                    refreshed_disks = scan_media_files(args)
+                    with sessions_lock:
+                        selected_paths = [
+                            (session, disks[session.selected_index].fullname)
+                            for session in sessions_by_ip.values()
+                            if 0 <= session.selected_index < len(disks)
+                        ]
+                        disks[:] = refreshed_disks
+                        disk_indexes = {disk.fullname: index for index, disk in enumerate(disks)}
+                        for session, selected_path in selected_paths:
+                            session.selected_index = disk_indexes.get(selected_path, -1)
+                    watch_snapshot = current_snapshot
+                    disk_count = sum(1 for disk in disks if disk.type == "D")
+                    cassette_count = sum(1 for disk in disks if disk.type == "C")
+                    logger.info(
+                        "[WATCH] Media files changed; refreshed disk list (%d disks, %d cassette folders).",
+                        disk_count,
+                        cassette_count,
+                    )
+
             try:
                 client_socket, client_address = server_socket.accept()
                 logger.info(f"[SERVER] Visitor: {client_address}")
@@ -1364,6 +1413,8 @@ if __name__ == "__main__":
 
     parser.add_argument('--version', '-v', dest='version',      action='version',      version='%(prog)s {version} {copyright}'.format(version=_VERSION_, copyright=_COPYRIGHT_))
     parser.add_argument('--file',    '-f', dest='file',         action='extend',       default=[], help='input file(s) to serve, wildcard supported', nargs="+")
+    parser.add_argument('--watch',   '-w', dest='watch_files',  action='store_true',   help='watch served media files and refresh the disk list when they change')
+    parser.add_argument('--media-check-interval', '-m', dest='media_check_interval',   type=float, default=10.0, help="Interval in seconds to check for media changes (default: 10)")
     parser.add_argument('--images',  '-i', dest='diskimages',   default='',            help="Location for disk images to dump in, if empty no dumps will be allowed")
 
     parser.add_argument('--readonly', '-r', dest='readonly',    action='store_true',   help="Do not allow modifications to the served files")
@@ -1385,10 +1436,8 @@ if __name__ == "__main__":
                     ))
     handler = OverwriteStreamHandler()
     if logger.level < 20:
-        #logging.basicConfig(format='[%(levelname)-8s] %(message)s')
         handler.setFormatter(logging.Formatter('[%(levelname)-8s] %(message)s'))
     else:
-        #logging.basicConfig(format='%(message)s')
         handler.setFormatter(logging.Formatter('%(message)s'))
     logger.addHandler(handler)
 

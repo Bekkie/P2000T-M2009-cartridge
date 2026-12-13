@@ -17,5 +17,6 @@ services:
       # optional: mount a custom media folder with extra .dsk or .cas files alongside the standard GitHub collection
       # - ./my-media:/custom
 
-    # Optional: pass extra parameters to P2000ftpserver.py (e.g., -V for verbose logging)
+    # Optional: pass extra parameters to P2000ftpserver.py (e.g., -V for verbose logging, -w for watch mode)
     # command: ["-V"]
+    

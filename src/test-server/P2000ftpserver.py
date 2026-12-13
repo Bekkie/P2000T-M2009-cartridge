@@ -175,6 +175,10 @@ class P2000FTP_GUI:
         self.host_combo = ttk.Combobox(settings_frame, textvariable=self.host_var, values=available_ips, width=20)
         self.host_combo.grid(row=2, column=1, sticky="w", padx=5)
 
+        self.watch_var = tk.BooleanVar(value=False)
+        self.watch_chk = ttk.Checkbutton(settings_frame, text="Volg media bestanden", variable=self.watch_var)
+        self.watch_chk.grid(row=2, column=2,  columnspan=2, sticky="w", padx=5)
+
         # Rij 3: Poort Pulldown & Read-Only Checkbox
         ttk.Label(settings_frame, text="Poortnummer:").grid(row=3, column=0, sticky="w", pady=3)
         self.port_var = tk.StringVar(value="8082")
@@ -206,6 +210,7 @@ class P2000FTP_GUI:
             self.host_combo,
             self.port_combo,
             self.readonly_chk,
+            self.watch_chk,
             self.autostart_chk,
         ]
 
@@ -280,7 +285,7 @@ class P2000FTP_GUI:
         ttk.Separator(self.status_bar, orient="vertical").pack(side="left", fill="y", padx=5)
 
         # Laatste P2000T actie + teller
-        self.activity_var = tk.StringVar(value="Wachten op P2000T...")
+        self.activity_var = tk.StringVar(value="Selecteer map en start server...")
         ttk.Label(self.status_bar, textvariable=self.activity_var, font=("Segoe UI", 8)).pack(side="left", padx=8)
 
         self.cmd_count = 0
@@ -355,6 +360,13 @@ class P2000FTP_GUI:
 
     def parse_status_from_log(self, msg):
         """Haalt live statistieken uit de server-logberichten."""
+        if "[WATCH] Media files changed;" in msg:
+            match = re.search(r"\((\d+) disks, (\d+) cassette folders\)", msg)
+            if match:
+                disk_count = int(match.group(1))
+                cassette_count = int(match.group(2))
+                self.media_stat_var.set(f"Disks: {disk_count} | Cass. mappen: {cassette_count}")
+
         if "[SERVER] Visitor:" in msg:
             visitor = msg.split("Visitor:", 1)[-1].strip()
             try:
@@ -436,6 +448,8 @@ class P2000FTP_GUI:
                 self.log_var.set(data["log_level"])
             if "readonly" in data:
                 self.readonly_var.set(bool(data["readonly"]))
+            if "watch_files" in data:
+                self.watch_var.set(bool(data["watch_files"]))
             if "autostart" in data:
                 self.autostart_var.set(bool(data["autostart"]))
             if "log_visible" in data and data.get("log_visible") is False and self.log_visible:
@@ -452,6 +466,7 @@ class P2000FTP_GUI:
             "port": self.port_var.get().strip(),
             "log_level": self.log_var.get(),
             "readonly": self.readonly_var.get(),
+            "watch_files": self.watch_var.get(),
             "log_visible": self.log_visible,
             "autostart": self.autostart_var.get()
         }
@@ -513,6 +528,7 @@ class P2000FTP_GUI:
             file=[media_path] if media_path else [],
             diskimages=dump_path,
             readonly=self.readonly_var.get(),
+            watch_files=self.watch_var.get(),                        
             host=self.host_var.get().strip(),
             port=port_num
         )
@@ -537,6 +553,7 @@ class P2000FTP_GUI:
             disks = ftp.scan_media_files(args)
             if not disks and (not args.diskimages or args.readonly):
                 ftp.logger.error("[START] Geen geldige .dsk of .cas bestanden gevonden.")
+                self.media_stat_var.set("Geen .dsk of .cas bestanden gevonden...")
                 return
 
             dsk_count = sum(1 for d in disks if d.type == "D")
@@ -544,7 +561,7 @@ class P2000FTP_GUI:
             self.cmd_count = 0
 
             def set_online_status():
-                self.status_dot.config(fg="#28a745")  # Groen bolletje
+                self.status_dot.config(fg="#28a745")  
                 self.status_text_var.set(f"Online ({args.host}:{args.port})")
                 self.media_stat_var.set(f"Disks: {dsk_count} | Cass. mappen: {cas_count}")
                 self.count_var.set("Opdrachten: 0")
@@ -568,7 +585,7 @@ class P2000FTP_GUI:
         self.start_btn.config(state="normal")
         self.progress_bar.pack_forget()
         self.stop_btn.config(state="disabled")
-        self.status_dot.config(fg="#d9534f")  # Rood bolletje
+        self.status_dot.config(fg="#d9534f")  
         self.status_text_var.set("Server gestopt")
         self.activity_var.set("Offline")
         ftp.logger.info("Server is gestopt.")
