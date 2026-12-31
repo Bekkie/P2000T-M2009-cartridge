@@ -24,7 +24,7 @@ Wi-Fi modem hardware and firmware for the Philips P2000T home computer. This rep
 - [FTP client and server](docs/ftp-client-and-server.md) - using the P2000T FTP client and its server. (works only with M2009-WiFi)
 - [Viewdata server](docs/viewdata-server.md) - running and connecting to a local Viewdata host.
 - [Firmware build notes](src/README.md) - PlatformIO environments, build commands, and repository layout.
-- [Vdrive server](docs/vvirtual-floppy-drive.md) - JWS WiFi - Vdrive server.
+- [Vdrive server](docs/virtual-floppy-drive.md) - JWS WiFi - Vdrive server.
 
 ## Install firmware
 
