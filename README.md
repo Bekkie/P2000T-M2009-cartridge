@@ -5,6 +5,7 @@
 [![License: GPL-3.0](https://img.shields.io/github/license/Bekkie/P2000T-M2009-cartridge)](LICENSE)
 [![Install Viditel](https://img.shields.io/badge/ESP32-Install%20in%20browser-blue)](https://bekkie.github.io/P2000T-M2009-cartridge/)
 [![Download Pico W firmware](https://img.shields.io/badge/Pico%20W-Download%20UF2-green)](https://github.com/Bekkie/P2000T-M2009-cartridge/releases/latest/download/m2009-emulator.uf2)
+[![Download Pico2 W firmware](https://img.shields.io/badge/Pico2%20W-Download%20UF2-green)](https://github.com/Bekkie/P2000T-M2009-cartridge/releases/latest/download/m2009-emulator-pico2.uf2)
 
 Use the old M2009 Auto dial/answer-modem over WiFi
 
@@ -23,6 +24,7 @@ Wi-Fi modem hardware and firmware for the Philips P2000T home computer. This rep
 - [FTP client and server](docs/ftp-client-and-server.md) - using the P2000T FTP client and its server. (works only with M2009-WiFi)
 - [Viewdata server](docs/viewdata-server.md) - running and connecting to a local Viewdata host.
 - [Firmware build notes](src/README.md) - PlatformIO environments, build commands, and repository layout.
+- [Vdrive server](docs/vvirtual-floppy-drive.md) - JWS WiFi - Vdrive server.
 
 ## Install firmware
 
