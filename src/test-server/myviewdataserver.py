@@ -243,8 +243,8 @@ if __name__ == "__main__":
     program_description = "Demo Viewdata host server. Zorg dat de firewall staat open voor de gekozen poort en dat verbindingen accepteerd worden."
 
     parser = argparse.ArgumentParser(description=program_description)
-    parser.add_argument("--ip",       '-i', dest='IP',          default="",              help="Gebruik dit al ip addressa (default: eigen ip adres)")
-    parser.add_argument("--port",     '-p', dest='port',        type=int, default=8080,    help="Poort nummer voor modem (default: %(default)s)\n")
+    parser.add_argument('-i', "--ip",    dest='IP',          default="",              help="Gebruik dit al ip addressa (default: eigen ip adres)")
+    parser.add_argument('-p', "--port",   dest='port',        type=int, default=8080,    help="Poort nummer voor modem (default: %(default)s)\n")
     args = parser.parse_args()
 
     signal.signal(signal.SIGINT, signal_handler)

@@ -7,9 +7,11 @@ Firmware and development tools for connecting a Philips P2000T to network servic
 | PlatformIO environment | Hardware | Purpose |
 | --- | --- | --- |
 | `m2009-emulator` | Raspberry Pi Pico W (RP2040) | Emulates the Miniware M2009 autodial/auto-answer modem and provides network access for the P2000T. |
+| `m2009-emulator-pico2` | Raspberry Pi Pico2 W (RP2350) | Emulates the Miniware M2009 autodial/auto-answer modem and provides network access for the P2000T. |
 | `viditel-modem-emulator` | ESP32 Dev Module | Emulates a serial V.24 Viditel modem and connects the P2000T to Viewdata and other network services. |
 | `ftpclient` | Native build tools | Assembles the P2000T FTP client and FTP senddisk cassette and image and generates download pages used by the M2009 firmware. |
-| `p2000ftp-server` | Native build tools | Packages the P2000 FTP server GUI as a standalone Windows or Linux executable. |
+| `p2000ftp-server` | Native build tools | Packages the P2000 FTP server GUI as a standalone Windows, iOS or Linux executable. |
+| `p2000vdrive-server` | Native build tools | Packages the P2000 Vdrive server GUI as a standalone Windows, iOS or Linux executable. Drop in replacement of JWS Disk System  |
 
 The embedded projects share code in `lib/shared_files/`. Board-specific pin assignments and build definitions are in `lib/shared_files/config.h` and `platformio.ini`.
 
@@ -31,6 +33,13 @@ The M2009 firmware and FTP client build scripts invoke `tools/z80asm.exe` to ass
 
 ```powershell
 pio run -e viditel-modem-emulator
+```
+
+Build the M2009 firmware for the Wi-Fi-enabled Pico W (RP2040) or Pico 2 W (pico2) separately:
+
+```powershell
+pio run -e m2009-emulator
+pio run -e m2009-emulator-pico2
 ```
 
 The FTP client environment can be built with:
@@ -61,14 +70,25 @@ pio run -e p2000ftp-server
 
 The executable is written to `dist/p2000ftp-server/windows/P2000ftp-server.exe` on Windows or `dist/p2000ftp-server/linux/P2000ftp-server` on Linux. Build separately on each operating system; PyInstaller does not cross-compile between Windows and Linux. The GUI configuration is stored beside the executable (or in the user's home directory if that location is read-only).
 
+## Standalone virtual drive server
+
+Install PyInstaller, Pillow, zeroconf and Tkinter in the Python used for packaging, as described above. Build on each target operating system from the repository root:
+
+```sh
+pio run -e p2000vdrive-server
+```
+
+The outputs are `dist/p2000vdrive-server/windows/P2000vdrive-server.exe`, `dist/p2000vdrive-server/linux/P2000vdrive-server`, or `dist/p2000vdrive-server/macos/P2000T_VDrive_Server.app`. PyInstaller builds must run on the target operating system; a macOS app must be built on macOS. The configuration is stored beside the executable or in the user's home directory if that location is not writable.
+
 ## Firmware outputs
 
 PlatformIO writes build products under `.pio/build/`:
 
 - `viditel-modem-emulator/firmware.bin` for the ESP32.
-- `m2009-emulator/firmware.uf2` for the Raspberry Pi Pico W.
+- `m2009-emulator/firmware.uf2` for the Raspberry Pi Pico W (RP2040).
+- `m2009-emulator-pico2/firmware.uf2` for the Raspberry Pi Pico 2 W (RP2350).
 
-The GitHub Actions workflow is configured to attach these firmware files to tagged releases. On the M2009 emulator, the Wi-Fi configuration network is named `M2009-Config-Portal`. The serial monitor speed is 115200 baud.
+The GitHub Actions workflow attaches both builds to tagged releases as `m2009-emulator.uf2` (RP2040) and `m2009-emulator-pico2.uf2` (RP2350). On the M2009 emulator, the Wi-Fi configuration network is named `M2009-Config-Portal`. The serial monitor speed is 115200 baud.
 
 ## Repository layout
 
@@ -86,6 +106,7 @@ The GitHub Actions workflow is configured to attach these firmware files to tagg
 - [Viewdata server](../docs/viewdata-server.md)
 - [M2009 modem emulator](../docs/m2009-modem-emulator.md)
 - [Viditel modem emulator](../docs/viditel-modem-emulator.md)
+- [JWS WiFi System - Vdrive emulator](../docs/virtual-floppy-drive.md)
 
 ## License
 

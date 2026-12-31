@@ -47,6 +47,7 @@ enum class connectionType {
     OTHER,
 #if defined(M2009EMULATOR)    
     P2000FTP,
+    P2000VDRIVE,
 #endif
     DISCONNECTED
 };
@@ -69,6 +70,7 @@ enum ServerType : uint8_t {
     OTHER    = 3,
 #if defined(M2009EMULATOR)
     P2000FTP,  
+    P2000VDRIVE,
     INTERNALMENU,
 #endif
     NUM_SERVER_TYPES

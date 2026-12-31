@@ -139,15 +139,11 @@ static void clearWifiConfig() {
 }
 
 void deviceRestart() {
-  #if defined(ARDUINO_ARCH_RP2040)
-    rp2040.restart();
-  #endif
-  #if defined(ARDUINO_ARCH_RP2050)
-    rp2050.restart();
-  #endif
-  #if defined(ARDUINO_ARCH_ESP32)
-    ESP.restart();
-  #endif
+#if defined(ARDUINO_ARCH_RP2040)
+  rp2040.restart();     // Works both on Pico 1 (RP2040) als Pico 2 (RP2350)
+#elif defined(ARDUINO_ARCH_ESP32)
+  ESP.restart();
+#endif
 }
 
 // ============================================================================
@@ -285,6 +281,7 @@ void generateHtmlForm() {
     htmlForm += "<option value='OTHER'" + String(phonebook[i].type == ServerType::OTHER ? " selected" : "") + ">Overige</option>";
 #if defined(M2009EMULATOR)
     htmlForm += "<option value='FTP'" + String(phonebook[i].type == ServerType::P2000FTP ? " selected" : "") + ">ftp (P2000T)</option>";
+    htmlForm += "<option value='JWS'" + String(phonebook[i].type == ServerType::P2000VDRIVE ? " selected" : "") + ">JWS (Vdrive)</option>";
     htmlForm += "<option value='INTERNALMENU'" + String(phonebook[i].type == ServerType::INTERNALMENU ? " selected" : "") + ">Intern menu</option>";
 #endif
     
@@ -765,37 +762,42 @@ void readPhoneBook() {
     strlcpy(phonebook[6].name, "P2000Tftp Server", sizeof(phonebook[0].name));
     strlcpy(phonebook[6].url, "p2000ftp.local", sizeof(phonebook[0].url));
     phonebook[6].type = ServerType::P2000FTP;
+
+    strlcpy(phonebook[7].number, "---", sizeof(phonebook[0].number));
+    strlcpy(phonebook[7].name, "JWS Vdrive Srv", sizeof(phonebook[0].name));
+    strlcpy(phonebook[7].url, "p2000vdrive.local", sizeof(phonebook[0].url));
+    phonebook[7].type = ServerType::P2000VDRIVE;
 #endif    
 
-    strlcpy(phonebook[7].number, "044", sizeof(phonebook[0].number));
-    strlcpy(phonebook[7].name, "NxTel", sizeof(phonebook[0].name));
-    strlcpy(phonebook[7].url, "nx.nxtel.org:23280", sizeof(phonebook[0].url));
-    phonebook[7].type = ServerType::VIEWDATA;
-
-    strlcpy(phonebook[8].number, "045", sizeof(phonebook[0].number));
-    strlcpy(phonebook[8].name, "Tetrachloromethane", sizeof(phonebook[0].name));
-    strlcpy(phonebook[8].url, "fish.ccl4.org:23", sizeof(phonebook[0].url));
-    phonebook[8].type = ServerType::VIEWDATA;
-
-    strlcpy(phonebook[9].number, "046", sizeof(phonebook[0].number));
-    strlcpy(phonebook[9].name, "EndofLine BBS", sizeof(phonebook[0].name));
-    strlcpy(phonebook[9].url, "endofthelinebbs.com:6502", sizeof(phonebook[0].url));
-    phonebook[9].type = ServerType::VIEWDATA;
-
-    strlcpy(phonebook[10].number, "047", sizeof(phonebook[0].number));
-    strlcpy(phonebook[10].name, "Night Qwl BBS", sizeof(phonebook[0].name));
-    strlcpy(phonebook[10].url, "nightowlbbs.ddns.net:6400", sizeof(phonebook[0].url));
+    strlcpy(phonebook[10].number, "044", sizeof(phonebook[0].number));
+    strlcpy(phonebook[10].name, "NxTel", sizeof(phonebook[0].name));
+    strlcpy(phonebook[10].url, "nx.nxtel.org:23280", sizeof(phonebook[0].url));
     phonebook[10].type = ServerType::VIEWDATA;
 
-    strlcpy(phonebook[11].number, "048", sizeof(phonebook[0].number));
-    strlcpy(phonebook[11].name, "Teletext.ca", sizeof(phonebook[0].name));
-    strlcpy(phonebook[11].url, "minitel.teletext.ca:516", sizeof(phonebook[0].url));
+    strlcpy(phonebook[11].number, "045", sizeof(phonebook[0].number));
+    strlcpy(phonebook[11].name, "Tetrachloromethane", sizeof(phonebook[0].name));
+    strlcpy(phonebook[11].url, "fish.ccl4.org:23", sizeof(phonebook[0].url));
     phonebook[11].type = ServerType::VIEWDATA;
 
-    strlcpy(phonebook[12].number, "049", sizeof(phonebook[0].number));
-    strlcpy(phonebook[12].name, "RetroCampus", sizeof(phonebook[0].name));
-    strlcpy(phonebook[12].url, "bbs.retrocampus.com:1651", sizeof(phonebook[0].url));
+    strlcpy(phonebook[12].number, "046", sizeof(phonebook[0].number));
+    strlcpy(phonebook[12].name, "EndofLine BBS", sizeof(phonebook[0].name));
+    strlcpy(phonebook[12].url, "endofthelinebbs.com:6502", sizeof(phonebook[0].url));
     phonebook[12].type = ServerType::VIEWDATA;
+
+    strlcpy(phonebook[13].number, "047", sizeof(phonebook[0].number));
+    strlcpy(phonebook[13].name, "Night Qwl BBS", sizeof(phonebook[0].name));
+    strlcpy(phonebook[13].url, "nightowlbbs.ddns.net:6400", sizeof(phonebook[0].url));
+    phonebook[13].type = ServerType::VIEWDATA;
+
+    strlcpy(phonebook[14].number, "048", sizeof(phonebook[0].number));
+    strlcpy(phonebook[14].name, "Teletext.ca", sizeof(phonebook[0].name));
+    strlcpy(phonebook[14].url, "minitel.teletext.ca:516", sizeof(phonebook[0].url));
+    phonebook[14].type = ServerType::VIEWDATA;
+
+    strlcpy(phonebook[15].number, "049", sizeof(phonebook[0].number));
+    strlcpy(phonebook[15].name, "RetroCampus", sizeof(phonebook[0].name));
+    strlcpy(phonebook[15].url, "bbs.retrocampus.com:1651", sizeof(phonebook[0].url));
+    phonebook[15].type = ServerType::VIEWDATA;
   }
 
   // Show the filled-in records in the Serial Monitor
@@ -827,6 +829,9 @@ void handleSaveSettings() {
     }
 #ifdef M2009EMULATOR
     if (phonebook[i].type == ServerType::P2000FTP) {
+      strlcpy(phonebook[i].number, "---", sizeof(phonebook[i].number));
+    }
+    if (phonebook[i].type == ServerType::P2000VDRIVE) {
       strlcpy(phonebook[i].number, "---", sizeof(phonebook[i].number));
     }
 #endif

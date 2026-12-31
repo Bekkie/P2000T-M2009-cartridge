@@ -21,16 +21,11 @@
   Connect to SSID: "M2009-Config-Portal" for modem/Wifi configuration
 
   TODO: 
-    Implement: JWS-light bootloader support (read-only)
-        - Load in upper memory area > E000
-        - Implement basic JWS commands zoek and load
-        - function key support (zoek/load/toggle disk-tape)
-        - Update fileheader on download
-        - Load disk-directory in correct memory location and format (F000-FFFF)
-     - OR -
-    Implement: JWS-full support
-        - Replace in JWS image FDC control-logic with Modem I/O-logic and transfer track-by-track   
-
+    - Speed up initialization:-
+        - gettime in different thread
+        - register mDNS in different thread
+    - Teletekst retry in EmptuInput/InvalidInput
+    - Teletekst hardening against special characters (Â etc)
 */
 #include <Arduino.h>
 #include <stdarg.h>
@@ -173,8 +168,9 @@ bool tonePlaying = false;
 
 enum Port47Commands {
     PORT47_CMD_SPEED_DIAL = 0x80,
-    PORT47_CMD_START_DIAL = 0x81,
-    PORT47_CMD_END_DIAL = 0x82
+    PORT47_CMD_VDRIVE_BOOT = 0xA0,
+    PORT47_CMD_START_DIAL = 0xC0,
+    PORT47_CMD_END_DIAL = 0xE0
 };
 
 bool speedDialingStarted = false;
@@ -537,7 +533,11 @@ void port_47_w(uint8_t data)
             if ((data & 0xE0) == Port47Commands::PORT47_CMD_START_DIAL) {
                 speedDialingStarted = true;
                 m_speedDialserverType = (data & 0x1F) - 1;
-                LOG("[Modem] Speed dial started with server type: %d\n", m_speedDialserverType);
+                LOG("[Modem] Speed dial started with server type: %d", m_speedDialserverType);
+            }
+            if ((data & 0xE0) == Port47Commands::PORT47_CMD_VDRIVE_BOOT) {
+                LOG("[Modem] VDrive Boot loader command");
+                sendFifoCommand(FifoCommand::P2000VDRIVE_BOOT);
             }
         }
         if (speedDialingStarted) {
@@ -585,6 +585,9 @@ void phone_on_hook()
     m_speedDialUrlLength = 0;
     speedDialingStarted = false;
 
+    // Notify the core 1 that the phone is now on hook
+    sendFifoCommand(FifoCommand::PHONE_ON_HOOK);
+
     // Empty the inter-core communication queues to prevent stale data from lingering
     uint8_t dummyByte;
     while (queue_try_remove(&interCoreRxQueue, &dummyByte)) {
@@ -603,8 +606,6 @@ void phone_on_hook()
     sccReadRegsB[0] &= ~0x10; // Clear Sync (Bit 4)
     sccReadRegsB[0] &= ~0x20; // Clear CTS/RI (Bit 5)
 
-    // Notify the core 1 that the phone is now on hook
-    sendFifoCommand(FifoCommand::PHONE_ON_HOOK);
 }
 
 void handleConnectionEstablished()
@@ -1119,8 +1120,15 @@ void setup1() {
     // LOG("[Setup1] Serial ready was blocking --- PLEASE REMOVE THESE 2 WAITS.");
 
      networkSetup();
-     Serial.println("Raspberry Pico W M2009 Emulator Started!");
-
+#if defined(PICO_RP2350)
+    Serial.println("Raspberry Pico2 W M2009 Emulator Started! (RP2350)");
+#elif defined(PICO_RP2040)
+    Serial.println("Raspberry Pico W M2009 Emulator Started! (RP2040)");
+#else
+    Serial.println("Unknown Pico board started!");
+#endif
+   
+    
     // Turn on the GREEN LED to indicate the emulator is running
     digitalWrite(PIN_LED_GREEN, LED_ON);   
 }

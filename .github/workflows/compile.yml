@@ -29,12 +29,20 @@ jobs:
     - name: Build Windows Executable
       run: |
         pio run -e p2000ftp-server
+        pio run -e p2000vdrive-server
 
     - name: Upload Windows Executable Artifact
       uses: actions/upload-artifact@v4
       with:
         name: P2000T-FTP-Server-Windows
         path: dist/p2000ftp-server/windows/P2000ftp-server.exe
+        if-no-files-found: error
+
+    - name: Upload Windows Virtual Drive Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: P2000T-VDrive-Server-Windows
+        path: dist/p2000vdrive-server/windows/P2000vdrive-server.exe
         if-no-files-found: error
 
   build-ftpserver-linux:
@@ -56,12 +64,20 @@ jobs:
       run: |
         . .venv/bin/activate
         pio run -e p2000ftp-server
+        pio run -e p2000vdrive-server
 
     - name: Upload Linux Executable Artifact
       uses: actions/upload-artifact@v4
       with:
         name: P2000T-FTP-Server-Linux
         path: dist/p2000ftp-server/linux/P2000ftp-server
+        if-no-files-found: error
+
+    - name: Upload Linux Virtual Drive Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: P2000T-VDrive-Server-Linux
+        path: dist/p2000vdrive-server/linux/P2000vdrive-server
         if-no-files-found: error
 
   build-ftpserver-macos:
@@ -81,7 +97,7 @@ jobs:
     - name: Install Dependencies & PyInstaller
       run: |
         python -m pip install --upgrade pip
-        pip install pyinstaller zeroconf pillow
+        pip install platformio pyinstaller zeroconf pillow
 
     - name: Build macOS App Bundle
       working-directory: src/test-server
@@ -96,6 +112,18 @@ jobs:
       with:
         name: P2000T-FTP-Server-macOS
         path: src/test-server/dist/P2000T_FTP_Server-macOS.zip
+        if-no-files-found: error
+
+    - name: Build macOS Virtual Drive App
+      run: |
+        pio run -e p2000vdrive-server
+        ditto -c -k --sequesterRsrc --keepParent dist/p2000vdrive-server/macos/P2000T_VDrive_Server.app dist/p2000vdrive-server/macos/P2000T_VDrive_Server-macOS.zip
+
+    - name: Upload macOS Virtual Drive Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: P2000T-VDrive-Server-macOS
+        path: dist/p2000vdrive-server/macos/P2000T_VDrive_Server-macOS.zip
         if-no-files-found: error
 
   build-docker-image:
@@ -183,6 +211,7 @@ jobs:
         path: |
           .pio/build/viditel-modem-emulator/firmware.bin
           .pio/build/m2009-emulator/firmware.uf2
+          .pio/build/m2009-emulator-pico2/firmware.uf2
 
     - name: Download Windows FTP Server Artifact
       if: startsWith(github.ref, 'refs/tags/')
@@ -205,6 +234,27 @@ jobs:
         name: P2000T-FTP-Server-macOS
         path: release_files/macos
 
+    - name: Download Windows Virtual Drive Artifact
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: actions/download-artifact@v4
+      with:
+        name: P2000T-VDrive-Server-Windows
+        path: release_files/vdrive/windows
+
+    - name: Download Linux Virtual Drive Artifact
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: actions/download-artifact@v4
+      with:
+        name: P2000T-VDrive-Server-Linux
+        path: release_files/vdrive/linux
+
+    - name: Download macOS Virtual Drive Artifact
+      if: startsWith(github.ref, 'refs/tags/')
+      uses: actions/download-artifact@v4
+      with:
+        name: P2000T-VDrive-Server-macOS
+        path: release_files/vdrive/macos
+
     # -- prepare release files for tagged releases --
     - name: Prepare Release Files
       if: startsWith(github.ref, 'refs/tags/')
@@ -213,12 +263,17 @@ jobs:
         mkdir -p release_files
         cp .pio/build/viditel-modem-emulator/firmware.bin release_files/viditel-modem-emulator.bin
         cp .pio/build/m2009-emulator/firmware.uf2 release_files/m2009-emulator.uf2
+        cp .pio/build/m2009-emulator-pico2/firmware.uf2 release_files/m2009-emulator-pico2.uf2
         cp src/ftpclient/ftp-client.cas release_files/ftp-client.cas
         cp src/ftpclient/ftp-senddisk.cas release_files/ftp-senddisk.cas
         mv release_files/windows/P2000ftp-server.exe release_files/P2000ftp-server-windows.exe
         mv release_files/linux/P2000ftp-server release_files/P2000ftp-server-linux
         chmod +x release_files/P2000ftp-server-linux
         mv release_files/macos/P2000T_FTP_Server-macOS.zip release_files/P2000ftp-server-macos.zip
+        mv release_files/vdrive/windows/P2000vdrive-server.exe release_files/P2000vdrive-server-windows.exe
+        mv release_files/vdrive/linux/P2000vdrive-server release_files/P2000vdrive-server-linux
+        chmod +x release_files/P2000vdrive-server-linux
+        mv release_files/vdrive/macos/P2000T_VDrive_Server-macOS.zip release_files/P2000vdrive-server-macos.zip
 
     - name: Create GitHub Release
       if: startsWith(github.ref, 'refs/tags/')
@@ -227,11 +282,15 @@ jobs:
         files: |
           release_files/viditel-modem-emulator.bin
           release_files/m2009-emulator.uf2
+          release_files/m2009-emulator-pico2.uf2
           release_files/ftp-client.cas
           release_files/ftp-senddisk.cas
           release_files/P2000ftp-server-windows.exe
           release_files/P2000ftp-server-linux
           release_files/P2000ftp-server-macos.zip
+          release_files/P2000vdrive-server-windows.exe
+          release_files/P2000vdrive-server-linux
+          release_files/P2000vdrive-server-macos.zip
         generate_release_notes: true
 
     - name: Prepare Web Flasher Files

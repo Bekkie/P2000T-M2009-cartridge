@@ -1,0 +1,14 @@
+ 
+ Gebruik JWS-WiFi loader om JWS WiFi
+ uit de M2009 insteekmodule te laden
+ in het hoge RAM van de P2000T.
+
+ JWS-WiFi vervangt JWS-Disk system,
+ en verbindt met de Virtuele Floppy
+ server ipv lokale diskdrives. Alle
+ JWS functionaliteit is beschikbaar,
+ zonder de noodzaak van drives. Net
+ als JWS is minimaal 48kb RAM nodig.
+ 
+ Er is ook een ROM versie beschikbaar
+ voor in slot 1 (JWSWiFi-basic.bin)

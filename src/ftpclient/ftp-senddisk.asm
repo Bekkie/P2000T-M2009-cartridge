@@ -15,7 +15,7 @@ defs $30                ; Reserved ($30 bytes)
 defw $6547              ; Basic load address: $6547 (default BASIC NL start address) (2 bytes)
 defw program_end - program_start  ; Exact length of the generated program (2 bytes)
 defw program_end - program_start  ; Exact length of this datablok: max 1024 bytes ($0400) if smaller than 1024 bytes the real length will be used (2 bytes)
-defm "ftp-send"         ; First 8 bytes of the filename on tape filled with spaces if shorter than 8 bytes (8 bytes)
+defm "FTP-send"         ; First 8 bytes of the filename on tape filled with spaces if shorter than 8 bytes (8 bytes)
 defm "BAS"              ; File extension (3 bytes)
 defm "B"                ; File type: 'B' for BASIC (1 byte)
 defm "N"                ; Land code (1 byte)
@@ -30,7 +30,7 @@ defs $100 - header_end ; Fill up to 256 bytes for the header
 .program_start          ; At $6547
 
 .line_10
-; 10 DEF USR=&H6600:X=USR(0)  65D0
+; 10 DEF USR=&H65D0:X=USR(0)  65D0
 defw line_20            ; Pointer to next BASIC-line (2 bytes)
 defw 10                 ; Linenumber 10 (2 bytes) "
 defb $A3, $B5, $CA      ; BASIC code for: "DEF USR="(3 bytes)

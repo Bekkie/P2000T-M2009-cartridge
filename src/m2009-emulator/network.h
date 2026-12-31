@@ -52,7 +52,8 @@ enum FifoCommand : uint8_t {
     SUCCESSFUL_CONNECTION = 8,
     SPEED_DIAL_NUMBER = 9,
     SPEED_DIAL_URL = 10,
-    SPEED_DIAL_CONNECTED = 11
+    SPEED_DIAL_CONNECTED = 11,
+    P2000VDRIVE_BOOT = 12
 };
 
 inline void sendFifoCommand(FifoCommand cmd)

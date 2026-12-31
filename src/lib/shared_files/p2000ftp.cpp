@@ -115,6 +115,7 @@ void phoneOnHookFtp()
 
 bool sendFtpCommand(const std::string& command)
 {
+    
     if (ftpStatus == connectionStatus::CONNECTING) {
         LOGFTP("FTP not connected, open a connection first host: %s : %d", ftpHost.c_str(), ftpPort);
         if (!ftpClient.connect(ftpHost.c_str(), ftpPort)) {
@@ -127,11 +128,13 @@ bool sendFtpCommand(const std::string& command)
         }
     }
 
+    clearRxQueue();   // Clear the receive queue to remove any stale data
+
     if (ftpStatus != connectionStatus::CONNECTED) {
         LOGFTP("Wrong connection status: %d", static_cast<int>(ftpStatus));
         return false;
     }
-
+    
     LOGFTP("Sending command: %s", command.c_str());
     ftpClient.print(command.c_str());
     return true;

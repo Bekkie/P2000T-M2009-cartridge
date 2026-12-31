@@ -83,7 +83,6 @@ static const std::string PAGE_MAINMENU = "\x0C"
     CTRL_CYAN_TXT CTRL_BACKG_COLOR "\x20\x20\x20\x20"
     CTRL_CR_LF 
     CTRL_BLUE_GRPH + std::string(37, '\x2c') +  CTRL_CR_LF
-    CTRL_CR_LF 
     CTRL_YELLOW_TXT + "    Maak een keuze uit het menu:" + CTRL_CR_LF
     CTRL_CR_LF 
     CTRL_YELLOW_TXT + " 1 " + CTRL_WHITE_TXT + "- Bel nummer uit telefoonboek" +  CTRL_CR_LF
@@ -92,7 +91,8 @@ static const std::string PAGE_MAINMENU = "\x0C"
     CTRL_YELLOW_TXT + " 4 " + CTRL_WHITE_TXT + "- Toon huidige status" +  CTRL_CR_LF
     CTRL_YELLOW_TXT + " 5 " + CTRL_WHITE_TXT + "- FTP client downloaden" +  CTRL_CR_LF
     CTRL_YELLOW_TXT + " 6 " + CTRL_WHITE_TXT + "- FTP senddisk downloaden" +  CTRL_CR_LF
-    CTRL_CR_LF
+    CTRL_YELLOW_TXT + " 7 " + CTRL_WHITE_TXT + "- JWS-WiFi loader downloaden" +  CTRL_CR_LF
+    CTRL_CR_LF 
     CTRL_YELLOW_TXT + " 9 " + CTRL_WHITE_TXT + "- Verbinding verbreken" +  CTRL_CR_LF
     CTRL_BLUE_GRPH + std::string(37, '\x2c') +  CTRL_CR_LF
     CTRL_GREEN_TXT + "Geef uw keuze aub... " + CTRL_WHITE_TXT;
@@ -179,6 +179,7 @@ const char * SERVER_TYPE_STRING[] = {
     OTHER_TXT
 #if defined(M2009EMULATOR)
     , P2000FTP_TXT
+    , P2000VDRIVE_TXT
     , INTERNAL_TXT
 #endif
 
@@ -266,19 +267,27 @@ void sendStatusPage()
     handleSendLocalPage(CTRL_BLUE_GRPH + std::string(38, '\x2c')  + CTRL_CR_LF);
 
 #if defined(VIEWDATAEMULATOR)
-    snprintf(buffer, sizeof(buffer), "%sBaudrate:      -\r\n", CTRL_YELLOW_TXT);
     snprintf(buffer, sizeof(buffer), "%sBaudrate:     %s%s\r\n", CTRL_YELLOW_TXT, CTRL_WHITE_TXT, BaudToStr(uartConfig.baudrateUp));
     handleSendLocalPage(buffer);
     snprintf(buffer, sizeof(buffer), "%sProtocol:     %s%d data, parity %c %d stop\r\n", CTRL_YELLOW_TXT, CTRL_WHITE_TXT, uartConfig.dataBits8 ? 8 : 7, uartConfig.parity, uartConfig.stopBits1 ? 1 : 2);
     handleSendLocalPage(buffer);
+    snprintf(buffer, sizeof(buffer), "%sHardware:     ESP32 WROOM DA\r\n");
+    handleSendLocalPage(buffer);
 #else
-    snprintf(buffer, sizeof(buffer), "%sSim Baudrate:  -\r\n", CTRL_YELLOW_TXT);
     snprintf(buffer, sizeof(buffer), "%sSim Baudrate: %s%s\r\n", CTRL_YELLOW_TXT, CTRL_WHITE_TXT, BaudToStr(uartSimConfig.baudrateSim));
     handleSendLocalPage(buffer);     
     snprintf(buffer, sizeof(buffer), "%sLuisterpoort: %s%s\r\n", CTRL_YELLOW_TXT, CTRL_WHITE_TXT, uartSimConfig.port > 0 ? String(uartSimConfig.port).c_str() : "Uitgeschakeld");
     handleSendLocalPage(buffer);
+    #if defined(PICO_RP2040)                
+        snprintf(buffer, sizeof(buffer), "%sHardware:%sRaspberry Pico W (RP2050)\r\n", CTRL_YELLOW_TXT, CTRL_WHITE_TXT);
+    #elif defined(PICO_RP2350)
+        snprintf(buffer, sizeof(buffer), "%sHardware:%sRaspberry Pico2 W (RP2350)\r\n", CTRL_YELLOW_TXT, CTRL_WHITE_TXT);
+    #else
+        snprintf(buffer, sizeof(buffer), "%sHardware:%s-- onbekend --\r\n", CTRL_YELLOW_TXT, CTRL_WHITE_TXT);
+    #endif
+    handleSendLocalPage(buffer);
 #endif
-    handleSendLocalPage(CTRL_CR_LF);
+    
 
     handleSendLocalPage(CTRL_BLUE_GRPH + std::string(38, '\x2c')  + CTRL_CR_LF);
     snprintf(buffer, sizeof(buffer), "%sNetwerk:      %s%-23s\r\n", CTRL_YELLOW_TXT, CTRL_WHITE_TXT, connected ?  WiFi.SSID().c_str() : "Niet verbonden");
@@ -562,6 +571,9 @@ void handleLocalMenus(uint8_t data)
                         case 6:
                             handleSendLocalPage(*DOWNLOAD_PAGES[1][currentDownloadPage]);
                             break;
+                        case 7:
+                            handleSendLocalPage(*DOWNLOAD_PAGES[2][currentDownloadPage]);
+                            break;
 #endif                            
                         case 0:
                         default:
@@ -625,6 +637,12 @@ void handleLocalMenus(uint8_t data)
             currentPage = 6;
             currentDownloadPage = 0;
             handleSendLocalPage(*DOWNLOAD_PAGES[1][0]);
+            break;
+        case '7':
+            LOGIP("Show page 7: Download JWS-WiFi loader page");
+            currentPage = 7;
+            currentDownloadPage = 0;
+            handleSendLocalPage(*DOWNLOAD_PAGES[2][0]);
             break;    
 #endif        
         case '9': 
@@ -757,6 +775,9 @@ void handleLocalPhonebookPage(uint8_t data)
                         if (phonebook[phonebookIndex].type == ServerType::P2000FTP) {
                             strncpy(phonebook[phonebookIndex].number,  "---", sizeof(phonebook[phonebookIndex].number));
                         }
+                        if (phonebook[phonebookIndex].type == ServerType::P2000VDRIVE) {
+                            strncpy(phonebook[phonebookIndex].number,  "---", sizeof(phonebook[phonebookIndex].number));
+                        }
                         if (phonebook[phonebookIndex].type == ServerType::INTERNALMENU) {
                             strncpy(phonebook[phonebookIndex].url,  "localhost/intern:menu", sizeof(phonebook[phonebookIndex].url));
                         }
@@ -872,6 +893,31 @@ int charToPhonebookIndex(uint8_t data) {
     return -1; // Invalid character
 }
 
+#if defined(M2009EMULATOR)
+void handdleDownloadPages(uint8_t data, int imagenr) {
+    // Handle page 5/6/7: donwload pages  (*00 reload is handled globally)
+    LOGIP("Download page (%02x) page: %d.", data, currentDownloadPage);
+    if (data == 0x5F) {  // Start downloading
+        currentDownloadPage = 1;
+        handleSendLocalPage(*DOWNLOAD_PAGES[imagenr][currentDownloadPage]);
+    }
+    if (data == 0x23) { // Send next page
+        currentDownloadPage++;
+        if (currentDownloadPage < DOWNLOAD_PAGE_COUNTS[imagenr]) {
+            handleSendLocalPage(*DOWNLOAD_PAGES[imagenr][currentDownloadPage]);
+        } else {
+            currentDownloadPage = 0;
+            currentPage = 0;
+            handleSendLocalPage(PAGE_MAINMENU);
+        }
+    }
+    if (data == '0') { // Back to main menu
+        currentPage = 0;
+        handleSendLocalPage(PAGE_MAINMENU);
+    }
+}
+#endif
+
 void handleSendLocal(uint8_t data)
 {
     // Implement the logic to send data to the local connection
@@ -895,6 +941,8 @@ void handleSendLocal(uint8_t data)
 #if defined(M2009EMULATOR)                        
                     } else if (phonebook[phonebookIndex].type == ServerType::P2000FTP) {
                         teletextInfoPage(ERROR_PAGE_TITLE, "P2000 FTP server does not support dialing", "Only accessible via FTP-client");
+                    } else if (phonebook[phonebookIndex].type == ServerType::P2000VDRIVE) {
+                        teletextInfoPage(ERROR_PAGE_TITLE, "P2000 Vdrive server does not support dialing", "Only accessible via JWS-WiFi");
 #endif                        
                     } else {
                         // startOtherConnection(phonebookIndex);
@@ -1002,47 +1050,15 @@ void handleSendLocal(uint8_t data)
 #if defined(M2009EMULATOR)
         case 5:
             // Handle page 5: donwload pages  (*00 reload is handled globally)
-            LOGIP("Download page (%02x) page: %d.", data, currentDownloadPage);
-            if (data == 0x5F) {  // Start downloading
-                currentDownloadPage = 1;
-                handleSendLocalPage(*DOWNLOAD_PAGES[0][currentDownloadPage]);
-            }
-            if (data == 0x23) { // Send next page
-                currentDownloadPage++;
-                if (currentDownloadPage < DOWNLOAD_PAGE_COUNTS[0]) {
-                    handleSendLocalPage(*DOWNLOAD_PAGES[0][currentDownloadPage]);
-                } else {
-                    currentDownloadPage = 0;
-                    currentPage = 0;
-                    handleSendLocalPage(PAGE_MAINMENU);
-                }
-            }
-            if (data == '0') { // Back to main menu
-                currentPage = 0;
-                handleSendLocalPage(PAGE_MAINMENU);
-            }
+            handdleDownloadPages(data, 0);
             break;        
         case 6:
             // Handle page 6: donwload pages  (*00 reload is handled globally)
-            LOGIP("Download page (%02x) page: %d.", data, currentDownloadPage);
-            if (data == 0x5F) {  // Start downloading
-                currentDownloadPage = 1;
-                handleSendLocalPage(*DOWNLOAD_PAGES[1][currentDownloadPage]);
-            }
-            if (data == 0x23) { // Send next page
-                currentDownloadPage++;
-                if (currentDownloadPage < DOWNLOAD_PAGE_COUNTS[1]) {
-                    handleSendLocalPage(*DOWNLOAD_PAGES[1][currentDownloadPage]);
-                } else {
-                    currentDownloadPage = 0;
-                    currentPage = 0;
-                    handleSendLocalPage(PAGE_MAINMENU);
-                }
-            }
-            if (data == '0') { // Back to main menu
-                currentPage = 0;
-                handleSendLocalPage(PAGE_MAINMENU);
-            }
+            handdleDownloadPages(data, 1);
+            break;
+        case 7:
+            // Handle page 7: donwload pages  (*00 reload is handled globally)
+            handdleDownloadPages(data, 2);
             break;        
 #endif                            
 

@@ -2,6 +2,7 @@
 import glob
 import os
 import subprocess
+import sys
 
 import generate_downloadpages as pagegenerator
 Import("env")
@@ -94,3 +95,90 @@ if env["PIOENV"] == "ftpclient" and "upload" in COMMAND_LINE_TARGETS:
 print("--- P2000T Z80 BUILD DONE ---")
 if env["PIOENV"] == "ftpclient":
     env.Exit(0)
+
+print("--- P2000T GENERATE VDRIVE IMAGES ---")
+
+def cpp_byte_array(name, data):
+    lines = [f"static const uint8_t {name}[] = {{"]
+    for offset in range(0, len(data), 16):
+        chunk = data[offset:offset + 16]
+        lines.append("    " + ", ".join(f"0x{byte:02X}" for byte in chunk) + ",")
+    lines.append("};")
+    lines.append(f"static const size_t {name}_SIZE = sizeof({name});")
+    return "\n".join(lines)
+
+def build_z80_bin_file(asm_name, vdrive_dir):
+    asm_file = os.path.join(vdrive_dir, f"{asm_name}.asm")
+    if not os.path.exists(asm_file):
+        print(f"Z80ASM {asm_name} NOT FOUND: {asm_file}")
+        env.Exit(1)
+
+    result = subprocess.run(
+        [z80asm_exe, "-b", "-ns", "-nm", f"{asm_name}.asm"],
+        cwd=vdrive_dir,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        print(f"Z80ASM {asm_name} ERROR:")
+        print(result.stdout)
+        print(result.stderr)
+        env.Exit(1)
+
+jws_basic_hook_name = "jws-basic-hook"
+jws_trk0_dos_name = "jws-track-0-dos"
+jws_trk1_loader_name = "jws-track-1-loader"
+vdrive_dir = os.path.join(project_dir, "vdrive")
+
+print("-- Generate JWSBasic Wifi with Hook ---")
+vdrive_patch = os.path.join(vdrive_dir, "patch_jwsbasic.py")
+
+build_z80_bin_file(jws_basic_hook_name, vdrive_dir)
+data_size = os.path.getsize(os.path.join(vdrive_dir, f"{jws_basic_hook_name}.bin"))
+if data_size > 384:
+    print(f"ERROR: JWS BASIC HOOK is {data_size} bytes; maximum is 384")
+    env.Exit(1)
+
+if os.path.exists(vdrive_patch):
+    result = subprocess.run(
+        [sys.executable, vdrive_patch],
+        cwd=vdrive_dir,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        print("VDRIVE JWS BASIC PATCH ERROR:")
+        print(result.stdout)
+        print(result.stderr)
+        env.Exit(1)
+    print("VDRIVE JWS BASIC PATCH applied.")
+else:
+    print("No VDRIVE JWS BASIC PATCH applied.")
+    env.Exit(1)
+
+print("-- Generate JWS DOS ---")
+build_z80_bin_file(jws_trk0_dos_name, vdrive_dir)
+build_z80_bin_file(jws_trk1_loader_name, vdrive_dir)
+
+jws_trk0_dos_path = os.path.join(vdrive_dir, f"{jws_trk0_dos_name}.bin")
+jws_trk1_loader_path = os.path.join(vdrive_dir, f"{jws_trk1_loader_name}.bin")
+jws_trk0_dos_size = os.path.getsize(jws_trk0_dos_path)
+jws_trk1_loader_size = os.path.getsize(jws_trk1_loader_path)
+
+vdrive_files = {
+    "VDRIVE_JWS_TRK0_DOS_BIN": jws_trk0_dos_path,
+    "VDRIVE_JWS_TRK1_LOADER_BIN": jws_trk1_loader_path,
+}
+
+vdrive_header = os.path.join(page_dir, "vdrive_images.h")
+with open(vdrive_header, "w", encoding="ascii", newline="\n") as header:
+    header.write("#pragma once\n#include <stddef.h>\n#include <stdint.h>\n\n")
+    for name, path in vdrive_files.items():
+        if not os.path.exists(path):
+            print(f"ERROR: VDRIVE image not found: {path}")
+            env.Exit(1)
+        with open(path, "rb") as image:
+            header.write(cpp_byte_array(name, image.read()) + "\n\n")
+
+print(f"Done! File saved as: 'vdrive_images.h'")
+print("--- P2000T Z80 BUILD DONE ---")

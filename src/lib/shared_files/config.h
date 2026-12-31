@@ -28,8 +28,10 @@
 
 #endif
 #if defined(M2009EMULATOR)
-#define  PIN_LED_GREEN    17   // Externe Groene LED
-#define  PIN_LED_RED      16   // Externe Rode LED
+//#define  PIN_LED_GREEN    17   // Externe Groene LED
+//#define  PIN_LED_RED      16   // Externe Rode LED
+#define  PIN_LED_GREEN    16   // Externe Groene LED
+#define  PIN_LED_RED      17   // Externe Rode LED
 #define  TWOLEDS
 #endif
 
@@ -38,6 +40,7 @@
 
 #define DEFAULT_HOSTPORT 23
 #define DEFAULT_FTP_PORT 21
+#define DEFAULT_VDRIVE_PORT 8083
 
 
 // -------------------------------------------------------------------------------------------------
@@ -130,6 +133,12 @@
     #define LOGDIAL(...)       logFormatTitle("FTP", __VA_ARGS__)
 #else
     #define LOGDIAL(...)       // Do nothing
+#endif
+
+#if ENABLE_LOG_VDRV == 1
+    #define LOGVDRV(...)       logFormatTitle("VDRIVE", __VA_ARGS__)
+#else
+    #define LOGVDRV(...)       // Do nothing
 #endif
 
 #define LOG_BAUDRATE 115200

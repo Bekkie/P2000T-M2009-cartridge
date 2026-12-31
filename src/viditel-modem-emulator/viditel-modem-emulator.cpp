@@ -12,7 +12,7 @@
 
   TODO:
   - Haiys protocol support/filter  ATDT01756664433
-  - BBS esc comversion to color codes 
+  - BBS esc conversion to color codes 
 
   */
 
@@ -357,7 +357,7 @@ void setup() {
     startLocalConnection();
 }
 
-// TODO: check wifi status and updat GREEN LED accordingly
+// TODO: check wifi status and update GREEN LED accordingly
 
 void loop() {
 

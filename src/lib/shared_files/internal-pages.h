@@ -66,13 +66,14 @@
 #define CHAR_CURSOR_HOME      '\x1E'
 #define CHAR_ESCAPE           '\x1B'
 
-#define VIEWDATA_TXT "Videotext  "
-#define TELETEXT_TXT "Teletext   "
-#define BBS_TXT      "BBS        "
-#define OTHER_TXT    "Overige    "
+#define VIEWDATA_TXT "Videotext   "
+#define TELETEXT_TXT "Teletext    "
+#define BBS_TXT      "BBS         "
+#define OTHER_TXT    "Overige     "
 #if defined(M2009EMULATOR)
-  #define P2000FTP_TXT "FTP (P2000)"
-  #define INTERNAL_TXT "Intern Menu"
+  #define P2000FTP_TXT    "FTP (P2000) "
+  #define P2000VDRIVE_TXT "JWS (Vdrive)"
+  #define INTERNAL_TXT    "Intern Menu "
 #endif
 
 #define FIELDTYPE_STR 1

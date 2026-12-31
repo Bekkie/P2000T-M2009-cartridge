@@ -50,7 +50,7 @@ The server sends a main menu after a client connects. Menu keys are:
 | `9` | Disconnect with `NO CARRIER` |
 | `0` | Return to the main menu |
 
-![VIDEL modem demo page](../img/viditel-demo-server2.png)
+![VIDITEL modem demo page](../img/viditel-demo-server2.png)
 
 
 ## Page files

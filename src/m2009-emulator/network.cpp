@@ -24,6 +24,7 @@
 #include "viewdata.h"
 #include "otherserver.h"
 #include "p2000ftp.h"
+#include "p2000vdrive.h"
 
 volatile bool bResetPending = false;
 volatile bool bStartCaptivePortal = false;
@@ -298,6 +299,7 @@ const char* connectionTypeName(connectionType type)
         case connectionType::TELETEXT:     return "connectionType::TELETEXT";
         case connectionType::OTHER:        return "connectionType::OTHER";
         case connectionType::P2000FTP:     return "connectionType::P2000FTP";
+        case connectionType::P2000VDRIVE:  return "connectionType::P2000VDRIVE";
         case connectionType::DISCONNECTED: return "connectionType::DISCONNECTED";
     }
     return "connectionType::UNKNOWN";
@@ -396,6 +398,10 @@ void handleTxQueue()
                             LOGNET("[Modem] P2000 FTP.");
                             handleFtp(data);
                             break;
+                        case connectionType::P2000VDRIVE:
+                            LOGNET("[Modem] P2000 Vdrive.");
+                            handleVdrive(data);
+                            break;
                         case connectionType::DISCONNECTED:
                             LOGNET("[Modem] Disconnected.");
                             handleDisconnect(data);
@@ -490,6 +496,11 @@ void handleDialedNumber()
             }
             break;
 
+        case ServerType::P2000VDRIVE:
+            // No dial out support for P2000VDRIVE (only speed dial)
+            sendFifoCommand(FifoCommand::BUSY_LINE);
+            break;
+
         case ServerType::P2000FTP:
             // No dial out support for P2000FTP (only speed dial)
             sendFifoCommand(FifoCommand::BUSY_LINE);
@@ -535,8 +546,17 @@ void handleSpeedDialNumber() {
             
             case ServerType::P2000FTP:
                 if (openFtpConnection(std::string(phonebook[m_speedDialIndex].url))) {
+                    // Connection successful
                     m_activeDialoutConnection = true;
                     setConnectionType(connectionType::P2000FTP);
+                }
+                break;
+
+            case ServerType::P2000VDRIVE:
+                if (openVdriveConnection(std::string(phonebook[m_speedDialIndex].url))) {
+                    // Connection successful
+                    m_activeDialoutConnection = true;
+                    setConnectionType(connectionType::P2000VDRIVE);
                 }
                 break;
 
@@ -547,16 +567,27 @@ void handleSpeedDialNumber() {
                     setConnectionType(connectionType::OTHER);
                 }
                 break;
+
         }
     }
     if (m_speedDialIndex == SPECIAL_FTP_SERVER) {
         LOG("[Network] FTP speed dial command");
-        // Open the selected FTP server
+        // Open the first FTP server in the phonebook OR the last selected one
         if (openFtpConnection()) {
             m_activeDialoutConnection = true;
             setConnectionType(connectionType::P2000FTP);
         }
     }
+
+    if (m_speedDialIndex == SPECIAL_VDRIVE_SERVER) {
+        LOG("[Network] Vdrive speed dial command");
+        // Open the first Vdrive server in the phonebook OR the last selected one
+        if (openVdriveConnection()) {
+            m_activeDialoutConnection = true;
+            setConnectionType(connectionType::P2000VDRIVE);
+        }
+    }
+
 
     LOG("[Network] Active dialout connection: %s", m_activeDialoutConnection ? "true" : "false");
     if (m_activeDialoutConnection) {
@@ -602,6 +633,13 @@ void handleSpeedDialUrl()
             }
             break;
 
+        case ServerType::P2000VDRIVE:
+            if (openVdriveConnection(url)) {
+                m_activeDialoutConnection = true;
+                setConnectionType(connectionType::P2000VDRIVE);
+            }
+            break;
+
         case ServerType::OTHER:
             if (openOtherConnection(url)) {
                 // Connection successful
@@ -614,6 +652,18 @@ void handleSpeedDialUrl()
     LOG("[Network] Active dialout connection: %s", m_activeDialoutConnection ? "true" : "false");
     if (m_activeDialoutConnection) {
        // If we go from no active dialout connection to active answer connection -> report this to Core 0
+       sendFifoCommand(FifoCommand::SPEED_DIAL_CONNECTED);
+    }
+}
+
+void handleVdriveBoot()
+{
+    LOG("[PICO] P2000VDRIVE boot requested");
+    setConnectionType(connectionType::P2000VDRIVE);
+    startVdriveBootTransfer();
+    LOG("[Network] Active Bootloader connection: %s", m_activeDialoutConnection ? "true" : "false");
+    if (m_activeDialoutConnection) {
+       // If we go from no active dialout connection to active dialout connection -> report this to Core 0
        sendFifoCommand(FifoCommand::SPEED_DIAL_CONNECTED);
     }
 }
@@ -637,6 +687,9 @@ void handlePhoneOnHook() {
             break;
         case connectionType::OTHER:
             phoneOnHookOther();
+            break;
+        case connectionType::P2000VDRIVE:
+            phoneOnHookVdrive();
             break;
         case connectionType::P2000FTP:
             phoneOnHookFtp();
@@ -745,6 +798,10 @@ void networkLoop() {
                 handleSpeedDialUrl();
                 break;
 
+            case FifoCommand::P2000VDRIVE_BOOT:
+                handleVdriveBoot();
+                break;
+
             default:
                 break;
         }
@@ -778,6 +835,9 @@ void networkLoop() {
         case connectionType::OTHER:
             pollOther();
             break;
+        case connectionType::P2000VDRIVE:
+            pollVdrive();
+            break;
         case connectionType::P2000FTP:
             pollFtp();
             break;
@@ -799,4 +859,5 @@ void networkLoop() {
         }
     }
 }
+
 

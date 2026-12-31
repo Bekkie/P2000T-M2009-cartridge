@@ -1411,20 +1411,20 @@ program_description = f'''
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=program_description, formatter_class=RawFormatter)
 
-    parser.add_argument('--version', '-v', dest='version',      action='version',      version='%(prog)s {version} {copyright}'.format(version=_VERSION_, copyright=_COPYRIGHT_))
-    parser.add_argument('--file',    '-f', dest='file',         action='extend',       default=[], help='input file(s) to serve, wildcard supported', nargs="+")
-    parser.add_argument('--watch',   '-w', dest='watch_files',  action='store_true',   help='watch served media files and refresh the disk list when they change')
-    parser.add_argument('--media-check-interval', '-m', dest='media_check_interval',   type=float, default=10.0, help="Interval in seconds to check for media changes (default: 10)")
-    parser.add_argument('--images',  '-i', dest='diskimages',   default='',            help="Location for disk images to dump in, if empty no dumps will be allowed")
+    parser.add_argument('-v', '--version',  dest='version',      action='version',      version='%(prog)s {version} {copyright}'.format(version=_VERSION_, copyright=_COPYRIGHT_))
+    parser.add_argument('-f', '--file',     dest='file',         action='extend',       default=[], help='input file(s) to serve, wildcard supported', nargs="+")
+    parser.add_argument('-w', '--watch',    dest='watch_files',  action='store_true',   help='watch served media files and refresh the disk list when they change')
+    parser.add_argument('-m', '--media-check-interval', dest='media_check_interval',   type=float, default=10.0, help="Interval in seconds to check for media changes (default: 10)")
+    parser.add_argument('-i', '--images',   dest='diskimages',   default='',            help="Location for disk images to dump in, if empty no dumps will be allowed")
 
-    parser.add_argument('--readonly', '-r', dest='readonly',    action='store_true',   help="Do not allow modifications to the served files")
+    parser.add_argument('-r', '--readonly', dest='readonly',    action='store_true',   help="Do not allow modifications to the served files")
     
-    parser.add_argument("--host",     '-H', dest='host',        default="",            help="Host address for the server (default: 127.0.0.1)")
-    parser.add_argument("--port",     '-p', dest='port',        type=int, default=8082,  help="Port for the server (default: 8082)\n")
+    parser.add_argument('-H', '--host',     dest='host',        default="",            help="Host address for the server (default: 127.0.0.1)")
+    parser.add_argument('-p', '--port',     dest='port',        type=int, default=8082,  help="Port for the server (default: 8082)\n")
 
-    parser.add_argument('--debug',   '-D', dest='debug',        action='store_true',   help="Show detailed and debug information")
-    parser.add_argument('--verbose', '-V', dest='verbose',      action='store_true',   help="Show detailed information")
-    parser.add_argument('--silent',  '-S', dest='silent',       action='store_true',   help="Show only errors and critical information")
+    parser.add_argument('-D', '--debug',    dest='debug',        action='store_true',   help="Show detailed and debug information")
+    parser.add_argument('-V', '--verbose',  dest='verbose',      action='store_true',   help="Show detailed information")
+    parser.add_argument('-S', '--silent',   dest='silent',       action='store_true',   help="Show only errors and critical information")
             
     args = parser.parse_args()
 
